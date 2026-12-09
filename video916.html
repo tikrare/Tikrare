@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Video 9:16</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  #sahne { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  video { max-width: 100%; max-height: 100%; aspect-ratio: 9 / 16; object-fit: contain; display: none; }
+</style>
+</head>
+<body>
+<div id="sahne"><video id="v" playsinline></video></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const BICIM = '916';
+  const token = location.pathname.split('/').pop();
+  const soket = io();
+  soket.emit('katil', token);
+
+  const v = document.getElementById('v');
+  const sira = [];
+  let oynuyor = false;
+
+  soket.on('video-oynat', (veri) => {
+    if (veri.bicim !== BICIM) return;
+    sira.push(veri.dosya);
+    siradaki();
+  });
+
+  function siradaki() {
+    if (oynuyor || sira.length === 0) return;
+    oynuyor = true;
+    v.src = sira.shift();
+    v.style.display = 'block';
+    v.muted = false;
+    v.play().catch(() => { v.muted = true; v.play(); });
+  }
+
+  v.addEventListener('ended', bitir);
+  v.addEventListener('error', bitir);
+  function bitir() {
+    v.style.display = 'none';
+    v.removeAttribute('src');
+    oynuyor = false;
+    siradaki();
+  }
+</script>
+</body>
+</html>

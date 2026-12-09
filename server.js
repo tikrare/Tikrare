@@ -1,0 +1,750 @@
+const express = require('express');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const multer = require('multer');
+const { Server } = require('socket.io');
+const tiktokKutuphane = require('tiktok-live-connector');
+const Baglanti = tiktokKutuphane.TikTokLiveConnection || tiktokKutuphane.WebcastPushConnection;
+const db = require('./db');
+
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS izleyici_videolar (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  izleyici TEXT NOT NULL,
+  tetik TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  format TEXT NOT NULL DEFAULT '916'
+);
+`);
+
+for (const [c, v] of [['begeni_renk', 'karisik'], ['begeni_sekil', 'daire'], ['begeni_efekt', 'nefes']]) {
+  try { db.exec("ALTER TABLE users ADD COLUMN " + c + " TEXT NOT NULL DEFAULT '" + v + "'"); } catch (e) { /* sütun zaten var */ }
+}
+try { db.exec("ALTER TABLE users ADD COLUMN begeni_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
+try { db.exec("ALTER TABLE users ADD COLUMN jeton_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(session({
+  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+  resave: false,
+  saveUninitialized: false,
+  cookie: { maxAge: 30 * 24 * 3600 * 1000 }
+}));
+
+const sunucu = http.createServer(app);
+const io = new Server(sunucu);
+
+const kopruSon = {};      // token -> köprüden son veri zamanı
+function kopruAktifMi(token) { return kopruSon[token] && Date.now() - kopruSon[token] < 60000; }
+const baglantilar = {};   // token -> TikTok bağlantısı
+const sayaclar = {};      // token -> { jeton: {}, begeni: {} }
+const durumlar = {};      // token -> { durum, mesaj }
+
+// ---------- Kayıt ve giriş ----------
+function girisGerekli(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ hata: 'Giriş yapmalısın.' });
+  next();
+}
+
+app.post('/api/kayit', (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password || password.length < 6) {
+    return res.status(400).json({ hata: 'Kullanıcı adı ve en az 6 karakterli şifre gerekli.' });
+  }
+  const var_mi = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  if (var_mi) return res.status(400).json({ hata: 'Bu kullanıcı adı alınmış.' });
+  const hash = bcrypt.hashSync(password, 10);
+  const token = crypto.randomBytes(16).toString('hex');
+  const sonuc = db.prepare('INSERT INTO users (username, password_hash, token) VALUES (?, ?, ?)')
+    .run(username, hash, token);
+  req.session.userId = sonuc.lastInsertRowid;
+  res.json({ tamam: true });
+});
+
+app.post('/api/giris', (req, res) => {
+  const { username, password } = req.body;
+  const kullanici = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
+  if (!kullanici || !bcrypt.compareSync(password, kullanici.password_hash)) {
+    return res.status(401).json({ hata: 'Kullanıcı adı veya şifre yanlış.' });
+  }
+  if (kullanici.engelli) return res.status(403).json({ hata: 'Hesabın engellendi.' });
+  req.session.userId = kullanici.id;
+  res.json({ tamam: true });
+});
+
+app.post('/api/cikis', (req, res) => {
+  req.session.destroy(() => res.json({ tamam: true }));
+});
+
+// ---------- Video yükleme ve eşleştirme ----------
+const depo = multer.diskStorage({
+  destination: UPLOAD_DIR,
+  filename: (req, file, cb) => {
+    const uzanti = path.extname(file.originalname);
+    cb(null, crypto.randomBytes(12).toString('hex') + uzanti);
+  }
+});
+const yukle = multer({
+  storage: depo,
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith('video/'))
+});
+
+app.get('/api/ben', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT username, tiktok_username, token FROM users WHERE id = ?')
+    .get(req.session.userId);
+  const videolar = db.prepare('SELECT id, gift_name, file_name, format FROM gift_videos WHERE user_id = ?')
+    .all(req.session.userId);
+  const izleyiciVideolar = db.prepare('SELECT id, izleyici, tetik, format FROM izleyici_videolar WHERE user_id = ? ORDER BY id DESC')
+    .all(req.session.userId);
+  const kok = req.protocol + '://' + req.get('host');
+  res.json({
+    kullanici: k.username,
+    tiktok: k.tiktok_username,
+    videolar,
+    izleyiciVideolar,
+    linkler: {
+      video916: kok + '/v/916/' + k.token,
+      video43: kok + '/v/43/' + k.token,
+      jeton: kok + '/siralama/jeton/' + k.token,
+      begeni: kok + '/siralama/begeni/' + k.token
+    }
+  });
+});
+
+app.post('/api/tiktok-kullanici', girisGerekli, (req, res) => {
+  const ad = (req.body.tiktok || '').replace('@', '').trim();
+  db.prepare('UPDATE users SET tiktok_username = ? WHERE id = ?').run(ad, req.session.userId);
+  res.json({ tamam: true });
+});
+
+app.post('/api/video', girisGerekli, yukle.single('video'), (req, res) => {
+  const hediye = (req.body.hediye || '').trim().toLowerCase();
+  const bicim = req.body.bicim === '43' ? '43' : '916';
+  if (!req.file || !hediye) {
+    return res.status(400).json({ hata: 'Hediye adı ve video dosyası gerekli.' });
+  }
+  db.prepare('INSERT INTO gift_videos (user_id, gift_name, file_name, format) VALUES (?, ?, ?, ?)')
+    .run(req.session.userId, hediye, req.file.filename, bicim);
+  res.json({ tamam: true });
+});
+
+const TETIKLER = ['giris', 'yorum', 'hediye'];
+
+app.post('/api/izleyici-video', girisGerekli, yukle.single('video'), (req, res) => {
+  const izleyici = (req.body.izleyici || '').replace('@', '').trim().toLowerCase();
+  const tetik = TETIKLER.includes(req.body.tetik) ? req.body.tetik : 'giris';
+  const bicim = req.body.bicim === '43' ? '43' : '916';
+  if (!req.file || !izleyici) {
+    return res.status(400).json({ hata: 'İzleyici adı ve video dosyası gerekli.' });
+  }
+  db.prepare('INSERT INTO izleyici_videolar (user_id, izleyici, tetik, file_name, format) VALUES (?, ?, ?, ?, ?)')
+    .run(req.session.userId, izleyici, tetik, req.file.filename, bicim);
+  res.json({ tamam: true });
+});
+
+app.delete('/api/izleyici-video/:id', girisGerekli, (req, res) => {
+  const v = db.prepare('SELECT * FROM izleyici_videolar WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.session.userId);
+  if (!v) return res.status(404).json({ hata: 'Bulunamadı.' });
+  fs.unlink(path.join(UPLOAD_DIR, v.file_name), () => {});
+  db.prepare('DELETE FROM izleyici_videolar WHERE id = ?').run(v.id);
+  res.json({ tamam: true });
+});
+
+app.delete('/api/video/:id', girisGerekli, (req, res) => {
+  const v = db.prepare('SELECT * FROM gift_videos WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.session.userId);
+  if (!v) return res.status(404).json({ hata: 'Bulunamadı.' });
+  fs.unlink(path.join(UPLOAD_DIR, v.file_name), () => {});
+  db.prepare('DELETE FROM gift_videos WHERE id = ?').run(v.id);
+  res.json({ tamam: true });
+});
+
+// ---------- TikTok canlı bağlantısı ve sayaçlar ----------
+io.on('connection', (soket) => {
+  soket.on('katil', (token) => {
+    if (typeof token !== 'string') return;
+    soket.join(token);
+    const s = sayaclar[token];
+    if (s) {
+      soket.emit('jeton-liste', enIyiler(s.jeton, 5));
+      soket.emit('begeni-liste', enIyiler(s.begeni, 10));
+    }
+  });
+});
+
+function enIyiler(nesne, adet) {
+  return Object.values(nesne).sort((a, b) => b.toplam - a.toplam).slice(0, adet);
+}
+
+// ---------- Hediye listesi (panelde resimli seçici için) ----------
+let hediyeListesi = [];
+let hediyeZaman = 0;
+let hediyeSonDeneme = 0;
+let hediyeYukleniyor = null;
+const bilinenHediyeler = {};   // yayında görülen hediyeler (yedek kaynak)
+
+const HAZIR_HEDIYELER = ['Rose', 'TikTok', 'Finger Heart', 'GG', 'Doughnut', 'Ice Cream Cone', 'Hand Hearts', 'Perfume',
+  'Confetti', 'Sunglasses', 'Money Gun', 'Swan', 'Galaxy', 'Lion', 'Universe', 'TikTok Universe', 'Train', 'Drama Queen',
+  'Interstellar', 'Sports Car'];
+
+function resimAdresi(g) {
+  if (!g || typeof g !== 'object') return '';
+  const adaylar = [
+    g.image && (g.image.url_list || g.image.urlList || g.image.urls),
+    g.icon && (g.icon.url_list || g.icon.urlList || g.icon.urls),
+    g.giftPictureUrl, g.image_url, g.imageUrl,
+    g.image && g.image.url, g.icon && g.icon.url
+  ];
+  for (let a of adaylar) {
+    if (Array.isArray(a)) a = a.find((x) => typeof x === 'string' && x);
+    if (typeof a === 'string' && a) return a.replace(/^http:\/\//, 'https://');
+  }
+  return '';
+}
+
+function hediyeNormalle(ham) {
+  let liste = ham;
+  if (liste && !Array.isArray(liste)) {
+    liste = liste.gifts || (liste.data && (liste.data.gifts || liste.data)) || liste.availableGifts || Object.values(liste);
+  }
+  if (!Array.isArray(liste)) return [];
+  const harita = {};
+  liste.forEach((g) => {
+    if (!g || typeof g !== 'object') return;
+    const ad = String(g.name || g.giftName || '').trim();
+    if (!ad) return;
+    const jeton = Number(g.diamond_count !== undefined ? g.diamond_count : (g.diamondCount !== undefined ? g.diamondCount : g.diamond)) || 0;
+    const anahtar = ad.toLowerCase();
+    if (!harita[anahtar]) harita[anahtar] = { ad, resim: resimAdresi(g), jeton };
+  });
+  return Object.values(harita);
+}
+
+async function hediyeleriGetir() {
+  let liste = [];
+  try {
+    const c = new Baglanti('tiktok', { processInitialData: false, fetchRoomInfoOnConnect: false });
+    let ham = null;
+    if (typeof c.fetchAvailableGifts === 'function') ham = await c.fetchAvailableGifts();
+    else if (typeof c.getAvailableGifts === 'function') ham = await c.getAvailableGifts();
+    if (!ham && c.availableGifts) ham = c.availableGifts;
+    liste = hediyeNormalle(ham);
+  } catch (e) {
+    console.log('Hediye listesi (kütüphane) alınamadı:', e && e.message ? e.message : e);
+  }
+  if (!liste.length) {
+    try {
+      const kontrol = new AbortController();
+      const zaman = setTimeout(() => kontrol.abort(), 8000);
+      const r = await fetch('https://webcast.tiktok.com/webcast/gift/list/?aid=1988&app_language=en&device_platform=web_pc&browser_language=en', {
+        signal: kontrol.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' }
+      });
+      clearTimeout(zaman);
+      liste = hediyeNormalle(await r.json());
+    } catch (e) {
+      console.log('Hediye listesi (doğrudan) alınamadı:', e && e.message ? e.message : e);
+    }
+  }
+  if (liste.length) { hediyeListesi = liste; hediyeZaman = Date.now(); }
+  return liste.length;
+}
+
+function hediyeKatalogu() {
+  const harita = {};
+  hediyeListesi.forEach((h) => { harita[h.ad.toLowerCase()] = Object.assign({}, h); });
+  Object.keys(bilinenHediyeler).forEach((k) => {
+    const h = bilinenHediyeler[k];
+    if (!harita[k]) harita[k] = Object.assign({}, h);
+    else if (!harita[k].resim && h.resim) harita[k].resim = h.resim;
+  });
+  if (!Object.keys(harita).length) {
+    HAZIR_HEDIYELER.forEach((ad) => { harita[ad.toLowerCase()] = { ad, resim: '', jeton: 0 }; });
+  }
+  return Object.values(harita).sort((a, b) => (a.jeton - b.jeton) || a.ad.localeCompare(b.ad));
+}
+
+const sonOlaylar = {};   // token -> son gelen ham olaylar (kontrol sayfası için)
+function sade(x, derinlik) {
+  if (x === null || x === undefined) return x;
+  if (typeof x === 'bigint') return x.toString();
+  if (typeof x === 'string') return x.length > 140 ? x.slice(0, 140) + '…' : x;
+  if (typeof x !== 'object') return x;
+  if (derinlik > 4) return '[…]';
+  if (Array.isArray(x)) return x.slice(0, 3).map((e) => sade(e, derinlik + 1));
+  const o = {};
+  Object.keys(x).slice(0, 40).forEach((k) => { o[k] = sade(x[k], derinlik + 1); });
+  return o;
+}
+function kaydet(token, tip, ham) {
+  try {
+    const l = (sonOlaylar[token] = sonOlaylar[token] || []);
+    l.push({ tip, zaman: new Date().toISOString(), veri: sade(ham, 0) });
+    if (l.length > 12) l.shift();
+  } catch (e) { /* kayıt tutulamazsa sayımı bozma */ }
+}
+
+function ilkDolu() {
+  for (const x of arguments) {
+    if (x !== undefined && x !== null && x !== '' && x !== 0 && x !== '0') return x;
+  }
+  return '';
+}
+
+function resimBul(u, v) {
+  const adaylar = [
+    v.profilePictureUrl,
+    u.profilePictureUrl,
+    u.profilePicture && u.profilePicture.url,
+    u.profilePicture && u.profilePicture.urls,
+    u.avatarThumb && u.avatarThumb.urlList,
+    u.avatarThumb && u.avatarThumb.urls,
+    u.avatarMedium && u.avatarMedium.urlList,
+    u.avatarMedium && u.avatarMedium.urls,
+    u.avatarLarger && u.avatarLarger.urlList,
+    u.avatarLarger && u.avatarLarger.urls,
+    u.avatar && u.avatar.urls
+  ];
+  for (let a of adaylar) {
+    if (Array.isArray(a)) a = a.find((x) => typeof x === 'string' && x);
+    if (typeof a === 'string' && a) return a.replace(/^http:\/\//, 'https://');
+  }
+  return '';
+}
+
+function duzlestir(v) {
+  v = v || {};
+  const u = v.user || {};
+  const g = v.giftDetails || v.gift || {};
+  const kimlik = String(ilkDolu(v.userId, u.userId, u.id, v.uniqueId, u.uniqueId, v.nickname, u.nickname, 'bilinmiyor'));
+  const ad = String(ilkDolu(v.nickname, u.nickname, v.uniqueId, u.uniqueId, 'Misafir'));
+  return {
+    kimlik,
+    uniqueId: String(ilkDolu(v.uniqueId, u.uniqueId, kimlik)),
+    nickname: ad,
+    profilePictureUrl: resimBul(u, v),
+    giftName: String(ilkDolu(v.giftName, g.giftName, g.name, g.describe, '')),
+    diamondCount: Number(ilkDolu(v.diamondCount, g.diamondCount, g.diamond_count, 0)) || 0,
+    giftType: v.giftType !== undefined ? v.giftType : g.giftType,
+    repeatCount: Number(v.repeatCount || 1) || 1,
+    repeatEnd: v.repeatEnd,
+    likeCount: Number(ilkDolu(v.likeCount, v.count, 0)) || 0
+  };
+}
+
+function yayinaBaglanIc(kullanici, kopruMu) {
+  const token = kullanici.token;
+  if (kullanici.engelli || baglantilar[token]) return;
+  if (!kopruMu && (!kullanici.tiktok_username || kopruAktifMi(token))) return;
+
+  sayaclar[token] = sayaclar[token] || { jeton: {}, begeni: {} };
+  let iptal = false;
+  const kAdi = String(kullanici.tiktok_username).replace(/[@\s]/g, '').toLowerCase();
+  let canli;
+  if (kopruMu) {
+    canli = new (require('events'))();
+    canli.disconnect = () => {};
+    canli.kopru = true;
+  } else {
+    canli = new Baglanti(kAdi, {
+      processInitialData: false,
+      fetchRoomInfoOnConnect: true
+    });
+  }
+  baglantilar[token] = canli;
+
+  durumlar[token] = { durum: 'baglaniyor', mesaj: '' };
+  const zamanAsimi = new Promise((_, red) =>
+    setTimeout(() => red(new Error('Zaman aşımı: TikTok 45 saniyede yanıt vermedi.')), 45000));
+  Promise.race([kopruMu ? Promise.resolve() : canli.connect(), zamanAsimi])
+    .then(() => {
+      if (iptal) { try { canli.disconnect(); } catch (e) {} return; }
+      durumlar[token] = { durum: 'bagli', mesaj: '' };
+    })
+    .catch((err) => {
+      const mesaj = String((err && err.message) || err);
+      console.log('TikTok baglanti hatasi (' + kullanici.tiktok_username + '): ' + mesaj);
+      if (err && err.stack) console.log(err.stack);
+      let anlasilir = mesaj;
+      if (/offline|not live|isn't live|LIVE_NOT|UserOffline/i.test(mesaj)) anlasilir = 'Bu kullanıcı şu an canlı yayında değil. Yayını aç, sonra Bağlan\'a bas. (' + mesaj + ')';
+      else if (/not found|user_not_found|10\d\d/i.test(mesaj) && /user/i.test(mesaj)) anlasilir = 'TikTok kullanıcı adı bulunamadı, yazımı kontrol et. (' + mesaj + ')';
+      else if (/403|429|blocked|sign|captcha|Zaman/i.test(mesaj)) anlasilir = 'TikTok sunucu bağlantısını engelledi veya yanıt vermedi. 30 sn sonra otomatik tekrar denenecek. (' + mesaj + ')';
+      durumlar[token] = { durum: 'hata', mesaj: anlasilir };
+      const tekrarla = !/canlı yayında değil|bulunamadı/.test(anlasilir);
+      if (tekrarla) {
+        const k2 = kullanici;
+        setTimeout(() => {
+          const g = db.prepare('SELECT * FROM users WHERE id = ?').get(k2.id);
+          if (g && g.tiktok_username && !g.engelli && !baglantilar[g.token]) yayinaBaglan(g);
+        }, 30000);
+      }
+      iptal = true;
+      try { canli.removeAllListeners(); } catch (e) {}
+      try { canli.disconnect(); } catch (e) {}
+      delete baglantilar[token];
+    });
+  canli.on('error', (e) => console.log('TikTok olay hatasi:', e && e.message ? e.message : e));
+
+  const seriler = {};        // kişi+hediye -> { grup, son, bitti, zaman }
+  const imzalar = {};
+  const gorulenler = [];     // aynı olayın iki kez gelmesine karşı
+  canli.on('gift', (ham) => {
+    if (iptal) return;
+    kaydet(token, 'gift', ham);
+
+    // Aynı mesaj ikinci kez gelirse sayma (kimlik ve içerik imzasıyla)
+    const ham0 = duzlestir(ham);
+    const hamMid = ham.msgId || (ham.common && ham.common.msgId) || '';
+    const mid = hamMid ? (typeof hamMid === 'object' ? JSON.stringify(hamMid) : String(hamMid)) : '';
+    const imza = [ham0.kimlik, ham0.giftName, String(ham.groupId || ''), ham0.repeatCount, ham0.repeatEnd ? 1 : 0].join('|');
+    const t0 = Date.now();
+    if (mid && gorulenler.indexOf('m' + mid) !== -1) return;
+    if (imzalar[imza] && t0 - imzalar[imza] < 1500) return;
+    if (mid) { gorulenler.push('m' + mid); if (gorulenler.length > 300) gorulenler.shift(); }
+    imzalar[imza] = t0;
+
+    const veri = duzlestir(ham);
+    if (veri.giftName) {
+      const gk = veri.giftName.toLowerCase();
+      const gd = ham.giftDetails || ham.extendedGiftInfo || {};
+      if (!bilinenHediyeler[gk] || !bilinenHediyeler[gk].resim) {
+        bilinenHediyeler[gk] = { ad: veri.giftName, resim: resimAdresi(gd) || resimAdresi(ham), jeton: veri.diamondCount };
+      }
+    }
+    const anahtar = veri.kimlik + '|' + veri.giftName.toLowerCase();
+    const grup = String(ham.groupId || '');
+    const simdi = Date.now();
+    const bitti = !!veri.repeatEnd;
+
+    // Aynı seriyi ayır: grup numarası değiştiyse, seri bittiyse ya da 3 saniyeden uzun ara olduysa yeni hediyedir
+    let d = seriler[anahtar];
+    let yeni = false;
+    if (!d || d.bitti || (grup && d.grup !== grup) || (simdi - d.zaman > 3000 && veri.repeatCount <= d.son)) {
+      d = seriler[anahtar] = { grup, son: 0, bitti: false, zaman: simdi };
+      yeni = true;
+    }
+    // Yalnızca artış sayılır: başlama ve bitiş olayları aynı jetonu iki kez eklemez
+    const adet = veri.repeatCount > d.son ? veri.repeatCount - d.son : 0;
+    d.son = Math.max(d.son, veri.repeatCount);
+    d.zaman = simdi;
+    if (bitti) d.bitti = true;
+    const jeton = adet * veri.diamondCount;
+
+    if (jeton > 0) {
+      db.prepare(
+        'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
+      ).run(kullanici.id, veri.nickname, veri.profilePictureUrl || '', veri.giftName || '', jeton);
+
+      const sy = sayaclar[token].jeton;
+      const id = veri.kimlik;
+      if (!sy[id]) sy[id] = { id, ad: veri.nickname, resim: veri.profilePictureUrl, toplam: 0 };
+      if (veri.profilePictureUrl) sy[id].resim = veri.profilePictureUrl;
+      sy[id].toplam += jeton;
+      io.to(token).emit('jeton-liste', enIyiler(sy, 5));
+    }
+
+    // Video: her hediye veya seri için yalnızca ilk olayda, bir kez oynar
+    if (!yeni) return;
+    izleyiciVideosu(ham, 'hediye');
+    const hediyeAdi = (veri.giftName || '').toLowerCase();
+    const video = db.prepare(
+      'SELECT file_name, format FROM gift_videos WHERE user_id = ? AND gift_name = ?'
+    ).get(kullanici.id, hediyeAdi);
+    if (video) {
+      io.to(token).emit('video-oynat', {
+        dosya: '/uploads/' + video.file_name,
+        bicim: video.format,
+        gonderen: veri.nickname,
+        hediye: veri.giftName
+      });
+    }
+  });
+
+  // Aynı kişi için aynı yayında bir tetik yalnızca bir kez oynar
+  const oynadi = new Set();
+  function izleyiciVideosu(ham, tetik) {
+    const v = duzlestir(ham);
+    const ad = String(v.uniqueId || '').toLowerCase();
+    if (!ad) return;
+    const anahtar = tetik + ':' + ad;
+    if (tetik !== 'hediye' && oynadi.has(anahtar)) return;
+    const kayit = db.prepare(
+      'SELECT file_name, format FROM izleyici_videolar WHERE user_id = ? AND izleyici = ? AND tetik = ?'
+    ).get(kullanici.id, ad, tetik);
+    if (!kayit) return;
+    oynadi.add(anahtar);
+    io.to(token).emit('video-oynat', {
+      dosya: '/uploads/' + kayit.file_name,
+      bicim: kayit.format,
+      gonderen: v.nickname,
+      hediye: ''
+    });
+  }
+  canli.on('member', (ham) => { if (!iptal) izleyiciVideosu(ham, 'giris'); });
+  canli.on('chat', (ham) => { if (!iptal) izleyiciVideosu(ham, 'yorum'); });
+
+  canli.on('like', (ham) => {
+    if (iptal) return;
+    kaydet(token, 'like', ham);
+    const veri = duzlestir(ham);
+    const s = sayaclar[token].begeni;
+    const id = veri.kimlik;
+    if (!s[id]) s[id] = { id, ad: veri.nickname, resim: veri.profilePictureUrl, toplam: 0 };
+    if (veri.profilePictureUrl) s[id].resim = veri.profilePictureUrl;
+    s[id].toplam += veri.likeCount;
+    io.to(token).emit('begeni-liste', enIyiler(s, 5));
+  });
+
+  canli.on('disconnected', () => {
+    if (iptal) return;
+    durumlar[token] = { durum: 'hata', mesaj: 'Yayın bağlantısı koptu. Yayın bittiyse normaldir; açıksa 20 sn sonra yeniden denenir.' };
+    delete baglantilar[token];
+    setTimeout(() => {
+      const g = db.prepare('SELECT * FROM users WHERE id = ?').get(kullanici.id);
+      if (g && g.tiktok_username && !g.engelli && !baglantilar[g.token]) yayinaBaglan(g);
+    }, 20000);
+  });
+}
+
+// Bağlantı kurulurken oluşan her hata yakalanır, panele yazılır ve kayda geçer
+function yayinaBaglan(kullanici) {
+  try {
+    yayinaBaglanIc(kullanici);
+  } catch (err) {
+    console.log('TikTok baglanti kurulamadi:', err && err.stack ? err.stack : err);
+    const token = kullanici && kullanici.token;
+    if (token) {
+      durumlar[token] = { durum: 'hata', mesaj: String((err && err.message) || err) };
+      delete baglantilar[token];
+    }
+  }
+}
+
+// Köprü: yayın bağlantısı kullanıcının kendi bilgisayarından kurulur, olaylar buraya gelir
+app.post('/api/kopru', express.json({ limit: '5mb' }), (req, res) => {
+  const { token, olaylar } = req.body || {};
+  if (typeof token !== 'string') return res.status(400).json({ hata: 'token yok' });
+  const k = db.prepare('SELECT * FROM users WHERE token = ?').get(token);
+  if (!k || k.engelli) return res.status(403).json({ hata: 'geçersiz token' });
+  kopruSon[token] = Date.now();
+  let c = baglantilar[token];
+  if (c && !c.kopru) {
+    try { c.removeAllListeners(); } catch (e) {}
+    try { c.disconnect(); } catch (e) {}
+    delete baglantilar[token];
+    c = null;
+  }
+  if (!c) { yayinaBaglanIc(k, true); c = baglantilar[token]; }
+  if (!c) return res.status(500).json({ hata: 'kurulamadı' });
+  durumlar[token] = { durum: 'bagli', mesaj: 'Bilgisayar köprüsü üzerinden bağlı.' };
+  (Array.isArray(olaylar) ? olaylar : []).forEach((o) => {
+    if (o && ['gift', 'like', 'member', 'chat'].includes(o.olay)) {
+      try { c.emit(o.olay, o.veri); } catch (e) { console.log('kopru olay hatasi', e.message); }
+    }
+  });
+  res.json({ tamam: true });
+});
+
+function herkesiBaglat() {
+  db.prepare('SELECT * FROM users WHERE tiktok_username IS NOT NULL AND engelli = 0').all()
+    .forEach(yayinaBaglan);
+}
+
+app.post('/api/baglan', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.userId);
+  if (!k) return res.status(401).json({ hata: 'Hesap bulunamadı, tekrar giriş yap.' });
+  if (baglantilar[k.token]) {
+    try { baglantilar[k.token].removeAllListeners(); } catch (e) {}
+    try { baglantilar[k.token].disconnect(); } catch (e) {}
+    delete baglantilar[k.token];
+  }
+  yayinaBaglan(k);
+  res.json({ tamam: true });
+});
+
+app.post('/api/sayac-sifirla', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  sayaclar[k.token] = { jeton: {}, begeni: {} };
+  io.to(k.token).emit('jeton-liste', []);
+  io.to(k.token).emit('begeni-liste', []);
+  res.json({ tamam: true });
+});
+
+app.get('/api/hediyeler', girisGerekli, async (req, res) => {
+  try {
+    const eski = !hediyeListesi.length || Date.now() - hediyeZaman > 6 * 3600 * 1000;
+    if (eski && Date.now() - hediyeSonDeneme > 60 * 1000) {
+      hediyeSonDeneme = Date.now();
+      hediyeYukleniyor = hediyeYukleniyor || hediyeleriGetir().finally(() => { hediyeYukleniyor = null; });
+    }
+    if (hediyeYukleniyor) await Promise.race([hediyeYukleniyor, new Promise((r) => setTimeout(r, 12000))]);
+  } catch (e) { /* liste alınamazsa eldeki ile devam */ }
+  res.json({
+    liste: hediyeKatalogu(),
+    kaynak: hediyeListesi.length ? 'tiktok' : (Object.keys(bilinenHediyeler).length ? 'yayin' : 'hazir')
+  });
+});
+
+app.get('/api/olaylar', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  const s = sayaclar[k.token] || { jeton: {}, begeni: {} };
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  res.send(JSON.stringify({
+    durum: durumlar[k.token] || null,
+    jetonSiralama: enIyiler(s.jeton, 10),
+    begeniSiralama: enIyiler(s.begeni, 10),
+    sonOlaylar: sonOlaylar[k.token] || []
+  }, null, 2));
+});
+
+app.get('/api/durum', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  res.json(durumlar[k.token] || { durum: 'yok', mesaj: '' });
+});
+
+// ---------- Jeton sırası görünümü (renk, şekil, efekt) ----------
+const RENKLER = ['karisik', 'turkuaz', 'pembe', 'yesil', 'turuncu', 'mor', 'altin'];
+const SEKILLER = ['daire', 'kare'];
+const EFEKTLER = ['sabit', 'nefes', 'yanip', 'gokkusagi'];
+const STILLER = ['klasik', 'ates', 'cerceve'];
+
+app.get('/api/gorunum/:token', (req, res) => {
+  const k = db.prepare(
+    'SELECT jeton_renk AS renk, jeton_sekil AS sekil, jeton_efekt AS efekt, jeton_stil AS stil FROM users WHERE token = ?'
+  ).get(req.params.token);
+  res.json(k || { renk: 'karisik', sekil: 'daire', efekt: 'nefes', stil: 'klasik' });
+});
+
+app.post('/api/gorunum', girisGerekli, (req, res) => {
+  const { renk, sekil, efekt } = req.body;
+  if (!RENKLER.includes(renk) || !SEKILLER.includes(sekil) || !EFEKTLER.includes(efekt)) {
+    return res.status(400).json({ hata: 'Geçersiz seçim.' });
+  }
+  const stil = STILLER.includes(req.body.stil) ? req.body.stil : 'klasik';
+  db.prepare('UPDATE users SET jeton_renk = ?, jeton_sekil = ?, jeton_efekt = ?, jeton_stil = ? WHERE id = ?')
+    .run(renk, sekil, efekt, stil, req.session.userId);
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  io.to(k.token).emit('gorunum', { renk, sekil, efekt, stil });
+  res.json({ tamam: true });
+});
+
+// ---------- Beğeni sırası tasarımı ----------
+const BEGENI_STILLER = ['klasik', 'kizil'];
+app.get('/api/begeni-gorunum/:token', (req, res) => {
+  const k = db.prepare(
+    'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt FROM users WHERE token = ?'
+  ).get(req.params.token);
+  res.json(k || { stil: 'klasik', renk: 'karisik', sekil: 'daire', efekt: 'nefes' });
+});
+app.post('/api/begeni-gorunum', girisGerekli, (req, res) => {
+  const stil = BEGENI_STILLER.includes(req.body.stil) ? req.body.stil : 'klasik';
+  const renk = RENKLER.includes(req.body.renk) ? req.body.renk : 'karisik';
+  const sekil = SEKILLER.includes(req.body.sekil) ? req.body.sekil : 'daire';
+  const efekt = EFEKTLER.includes(req.body.efekt) ? req.body.efekt : 'nefes';
+  db.prepare('UPDATE users SET begeni_stil = ?, begeni_renk = ?, begeni_sekil = ?, begeni_efekt = ? WHERE id = ?')
+    .run(stil, renk, sekil, efekt, req.session.userId);
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  io.to(k.token).emit('begeni-gorunum', { stil, renk, sekil, efekt });
+  res.json({ tamam: true });
+});
+
+// ---------- Admin ----------
+function adminAta() {
+  const ad = process.env.ADMIN_KULLANICI;
+  if (ad) db.prepare('UPDATE users SET is_admin = 1 WHERE username = ?').run(ad);
+}
+
+function adminGerekli(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ hata: 'Giriş yapmalısın.' });
+  const k = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.session.userId);
+  if (!k || !k.is_admin) return res.status(403).json({ hata: 'Yetkin yok.' });
+  next();
+}
+
+app.get('/api/admin/kullanicilar', adminGerekli, (req, res) => {
+  res.json(db.prepare(`
+    SELECT u.id, u.username, u.tiktok_username, u.engelli, u.is_admin,
+      (SELECT COUNT(*) FROM gift_videos g WHERE g.user_id = u.id) AS video_sayisi,
+      (SELECT COALESCE(SUM(jeton), 0) FROM hediye_kayit h WHERE h.user_id = u.id) AS toplam_jeton
+    FROM users u ORDER BY u.id DESC
+  `).all());
+});
+
+app.post('/api/admin/engel/:id', adminGerekli, (req, res) => {
+  const hedef = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!hedef) return res.status(404).json({ hata: 'Bulunamadı.' });
+  if (hedef.is_admin) return res.status(400).json({ hata: 'Admin engellenemez.' });
+  const yeni = hedef.engelli ? 0 : 1;
+  db.prepare('UPDATE users SET engelli = ? WHERE id = ?').run(yeni, hedef.id);
+  if (yeni && baglantilar[hedef.token]) {
+    baglantilar[hedef.token].disconnect();
+    delete baglantilar[hedef.token];
+  }
+  res.json({ tamam: true, engelli: yeni });
+});
+
+app.delete('/api/admin/kullanici/:id', adminGerekli, (req, res) => {
+  const hedef = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!hedef) return res.status(404).json({ hata: 'Bulunamadı.' });
+  if (hedef.is_admin) return res.status(400).json({ hata: 'Admin silinemez.' });
+  db.prepare('SELECT file_name FROM gift_videos WHERE user_id = ?').all(hedef.id)
+    .forEach((v) => fs.unlink(path.join(UPLOAD_DIR, v.file_name), () => {}));
+  db.prepare('DELETE FROM gift_videos WHERE user_id = ?').run(hedef.id);
+  db.prepare('SELECT file_name FROM izleyici_videolar WHERE user_id = ?').all(hedef.id)
+    .forEach((v) => fs.unlink(path.join(UPLOAD_DIR, v.file_name), () => {}));
+  db.prepare('DELETE FROM izleyici_videolar WHERE user_id = ?').run(hedef.id);
+  db.prepare('DELETE FROM hediye_kayit WHERE user_id = ?').run(hedef.id);
+  db.prepare('DELETE FROM users WHERE id = ?').run(hedef.id);
+  if (baglantilar[hedef.token]) {
+    baglantilar[hedef.token].disconnect();
+    delete baglantilar[hedef.token];
+  }
+  res.json({ tamam: true });
+});
+
+app.get('/api/admin/en-buyukler', adminGerekli, (req, res) => {
+  res.json(db.prepare(`
+    SELECT gonderen, MAX(resim) AS resim, SUM(jeton) AS toplam
+    FROM hediye_kayit GROUP BY gonderen ORDER BY toplam DESC LIMIT 20
+  `).all());
+});
+
+app.get('/admin', (req, res) => {
+  if (!req.session.userId) return res.redirect('/');
+  const k = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(req.session.userId);
+  if (!k || !k.is_admin) return res.status(403).send('Yetkin yok.');
+  res.sendFile(path.join(__dirname, 'admin.html'));
+});
+
+// ---------- Sayfalar ----------
+const sayfa = (ad) => (req, res) => res.sendFile(path.join(__dirname, ad));
+app.get('/', sayfa('login.html'));
+app.get('/v/916/:token', sayfa('video916.html'));
+app.get('/v/43/:token', sayfa('video43.html'));
+app.get('/siralama/jeton/:token', sayfa('jeton.html'));
+app.get('/siralama/begeni/:token', sayfa('begeni.html'));
+app.use('/uploads', express.static(UPLOAD_DIR));
+app.get('/panel.html', sayfa('panel.html'));
+
+const PORT = process.env.PORT || 3000;
+sunucu.listen(PORT, () => {
+  console.log('Site açıldı: http://localhost:' + PORT);
+  adminAta();
+  herkesiBaglat();
+  hediyeSonDeneme = Date.now();
+  hediyeleriGetir().catch(() => {});
+});

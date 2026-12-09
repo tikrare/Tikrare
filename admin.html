@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<style>
+  body { margin: 0; padding: 24px; background: #0b0620; color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif; }
+  .kap { max-width: 900px; margin: 0 auto; }
+  .kart { padding: 20px; margin-bottom: 20px; border-radius: 16px;
+    background: rgba(255,255,255,0.05); border: 2px solid var(--r);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--r) 35%, transparent); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px; text-align: left; border-bottom: 1px solid #333; }
+  button { padding: 8px 12px; border: 0; border-radius: 8px; font-weight: 700;
+    cursor: pointer; background: #00f0ff; color: #000; margin-right: 6px; }
+  button.sil { background: #ff6b8a; }
+  .en { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .en img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+  .en b { flex: 1; }
+  .engelli { color: #ff6b8a; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="kap">
+  <h1>Admin paneli</h1>
+  <div class="kart" style="--r:#ffd400">
+    <h3>En büyük hediye atanlar</h3>
+    <div id="enler"></div>
+  </div>
+  <div class="kart" style="--r:#00f0ff">
+    <h3>Kullanıcılar</h3>
+    <table>
+      <thead><tr><th>Ad</th><th>TikTok</th><th>Video</th><th>Jeton</th><th>Durum</th><th></th></tr></thead>
+      <tbody id="tablo"></tbody>
+    </table>
+  </div>
+  <a href="/panel.html" style="color:#00f0ff">Normal panele dön</a>
+</div>
+<script>
+  async function enleriYukle() {
+    const l = await (await fetch('/api/admin/en-buyukler')).json();
+    const k = document.getElementById('enler');
+    k.innerHTML = '';
+    l.forEach((e, i) => {
+      const d = document.createElement('div');
+      d.className = 'en';
+      d.innerHTML = '<span>' + (i + 1) + '.</span><img src="' + (e.resim || '') + '" alt=""><b></b><span>' + e.toplam + ' jeton</span>';
+      d.querySelector('b').textContent = e.gonderen;
+      k.appendChild(d);
+    });
+    if (!l.length) k.textContent = 'Henüz hediye kaydı yok.';
+  }
+
+  async function kullanicilariYukle() {
+    const l = await (await fetch('/api/admin/kullanicilar')).json();
+    const t = document.getElementById('tablo');
+    t.innerHTML = '';
+    l.forEach((u) => {
+      const s = document.createElement('tr');
+      s.innerHTML = '<td></td><td></td><td>' + u.video_sayisi + '</td><td>' + u.toplam_jeton +
+        '</td><td>' + (u.engelli ? '<span class="engelli">Engelli</span>' : (u.is_admin ? 'Admin' : 'Aktif')) +
+        '</td><td></td>';
+      s.children[0].textContent = u.username;
+      s.children[1].textContent = u.tiktok_username ? '@' + u.tiktok_username : '-';
+      if (!u.is_admin) {
+        const e = document.createElement('button');
+        e.textContent = u.engelli ? 'Engeli kaldır' : 'Engelle';
+        e.onclick = async () => { await fetch('/api/admin/engel/' + u.id, { method: 'POST' }); kullanicilariYukle(); };
+        const d = document.createElement('button');
+        d.className = 'sil';
+        d.textContent = 'Sil';
+        d.onclick = async () => {
+          if (!confirm(u.username + ' silinsin mi? Videoları da silinir.')) return;
+          await fetch('/api/admin/kullanici/' + u.id, { method: 'DELETE' });
+          kullanicilariYukle();
+        };
+        s.children[5].appendChild(e);
+        s.children[5].appendChild(d);
+      }
+      t.appendChild(s);
+    });
+  }
+
+  enleriYukle();
+  kullanicilariYukle();
+</script>
+</body>
+</html>

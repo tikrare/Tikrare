@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giriş</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center;
+    justify-content: center; background: #0b0620; color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif; }
+  .kart { width: 340px; padding: 28px; border-radius: 18px;
+    background: rgba(255,255,255,0.05); border: 2px solid #00f0ff;
+    box-shadow: 0 0 22px #00f0ff55; }
+  h1 { margin: 0 0 18px; font-size: 24px; text-align: center; }
+  input { width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 12px;
+    border-radius: 10px; border: 1px solid #444; background: #150d35;
+    color: #fff; font-size: 16px; }
+  button { width: 100%; padding: 12px; margin-top: 4px; border: 0;
+    border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer;
+    background: #00f0ff; color: #000; }
+  button.ikinci { background: transparent; color: #00f0ff; border: 1px solid #00f0ff; }
+  #hata { color: #ff6b8a; min-height: 20px; margin-bottom: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="kart">
+  <h1>Hediye Video Uyarı</h1>
+  <input id="ad" placeholder="Kullanıcı adı" autocomplete="username">
+  <input id="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password">
+  <div id="hata"></div>
+  <button onclick="gonder('/api/giris')">Giriş yap</button>
+  <button class="ikinci" onclick="gonder('/api/kayit')">Kayıt ol</button>
+</div>
+<script>
+  async function gonder(adres) {
+    const r = await fetch(adres, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('ad').value.trim(),
+        password: document.getElementById('sifre').value
+      })
+    });
+    const veri = await r.json();
+    if (r.ok) location.href = '/panel.html';
+    else document.getElementById('hata').textContent = veri.hata || 'Bir hata oldu.';
+  }
+</script>
+</body>
+</html>
