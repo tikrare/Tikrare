@@ -883,6 +883,21 @@ function adminGerekli(req, res, next) {
   next();
 }
 
+const SURUM = '2026-12-10-tanilama';
+// Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
+app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
+  const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  const son = db.prepare('SELECT username, kayit_zaman FROM users ORDER BY id DESC LIMIT 3').all();
+  res.json({
+    surum: SURUM,
+    kullaniciSayisi: sayi,
+    sonKayitlar: son,
+    veriKlasoru: process.env.DATA_DIR || '(ayarlı değil: geçici disk)',
+    calismaDakika: Math.round(process.uptime() / 60),
+    simdi: new Date().toISOString()
+  });
+});
+
 app.get('/api/admin/kullanicilar', adminGerekli, (req, res) => {
   res.json(db.prepare(`
     SELECT u.id, u.username, u.tiktok_username, u.engelli, u.is_admin, u.kayit_zaman, u.abonelik_bitis,
@@ -960,6 +975,9 @@ app.use('/uploads', express.static(UPLOAD_DIR));
 app.get('/panel.html', sayfa('panel.html'));
 
 const PORT = process.env.PORT || 3000;
+try {
+  console.log('Surum ' + SURUM + ' | veri klasoru: ' + (process.env.DATA_DIR || '(gecici)') + ' | kullanici sayisi: ' + db.prepare('SELECT COUNT(*) AS n FROM users').get().n);
+} catch (e) { console.log('baslangic bilgisi alinamadi', e.message); }
 sunucu.listen(PORT, () => {
   console.log('Site açıldı: http://localhost:' + PORT);
   adminAta();

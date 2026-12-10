@@ -29,6 +29,11 @@
     <h3>En büyük hediye atanlar</h3>
     <div id="enler"></div>
   </div>
+  <div class="kart" style="--r:#7cff6b">
+    <h3>Sunucu bilgisi</h3>
+    <div id="bilgi" style="font-size:14px;line-height:1.6">Yükleniyor...</div>
+    <button onclick="bilgiYukle()" style="margin-top:8px">Yenile</button>
+  </div>
   <div class="kart" style="--r:#00f0ff">
     <h3>Kullanıcılar</h3>
     <table>
@@ -51,6 +56,23 @@
       k.appendChild(d);
     });
     if (!l.length) k.textContent = 'Henüz hediye kaydı yok.';
+  }
+
+  async function bilgiYukle() {
+    const el = document.getElementById('bilgi');
+    try {
+      const r = await fetch('/api/admin/bilgi');
+      if (!r.ok) { el.textContent = 'Sunucu eski sürüm olabilir (bilgi alınamadı: ' + r.status + ').'; return; }
+      const b = await r.json();
+      el.innerHTML = '';
+      [['Sürüm', b.surum], ['Toplam kullanıcı', b.kullaniciSayisi], ['Veri klasörü', b.veriKlasoru],
+       ['Sunucu açık kalma', b.calismaDakika + ' dk'],
+       ['Son kayıtlar', (b.sonKayitlar || []).map((k) => k.username).join(', ') || '-']].forEach(([a, v]) => {
+        const d = document.createElement('div');
+        d.textContent = a + ': ' + v;
+        el.appendChild(d);
+      });
+    } catch (e) { el.textContent = 'Bilgi alınamadı: ' + e.message; }
   }
 
   async function kullanicilariYukle() {
@@ -96,6 +118,7 @@
 
   enleriYukle();
   kullanicilariYukle();
+  bilgiYukle();
 </script>
 </body>
 </html>
