@@ -730,6 +730,27 @@ function ozelUyeMi(ham) {
   return /subscri|super|fan|abone|moderator|moderat|mod_/.test(b);
 }
 
+// İsim karşılaştırması: büyük/küçük harf, aksan, boşluk, emoji ve işaretler yok sayılır
+function adTemizle(x) {
+  return String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/ı/g, 'i').replace(/[^\p{L}\p{N}]/gu, '');
+}
+function ttsKisiBul(userId, v) {
+  const liste = db.prepare('SELECT izleyici, ses FROM tts_kisi WHERE user_id = ?').all(userId);
+  if (!liste.length) return null;
+  const uid = adTemizle(v.uniqueId), nick = adTemizle(v.nickname);
+  for (const k of liste) {
+    const a = adTemizle(k.izleyici);
+    if (a && (a === uid || a === nick)) return k;
+  }
+  // Görünen ad emoji veya süs içeriyorsa: yazılan ad görünen adın içinde geçiyorsa (en az 4 harf) eşleşir
+  for (const k of liste) {
+    const a = adTemizle(k.izleyici);
+    if (a.length >= 4 && nick.includes(a)) return k;
+  }
+  return null;
+}
+
 function ttsYorum(ham, kullanici, token) {
   const ham0 = ham || {};
   let metin = String(ilkDolu(ham0.comment, ham0.text, ham0.content, ham0.message, '')).trim();
@@ -738,12 +759,13 @@ function ttsYorum(ham, kullanici, token) {
   const g = db.prepare('SELECT tts_ses, tts_kosul, tts_hiz, tiktok_username FROM users WHERE id = ?').get(kullanici.id) || {};
   const v = duzlestir(ham0);
   const sahip = g.tiktok_username && v.uniqueId.toLowerCase() === String(g.tiktok_username).replace(/[@\s]/g, '').toLowerCase();
-  const temiz = (x) => String(x || '').replace(/[@\s]/g, '').toLowerCase();
-  const kisi = db.prepare('SELECT ses FROM tts_kisi WHERE user_id = ? AND izleyici IN (?, ?)').get(kullanici.id, temiz(v.uniqueId), temiz(v.nickname));
+  const kisi = ttsKisiBul(kullanici.id, v);
+  console.log('tts yorum: kullanici=' + v.uniqueId + ' ad=' + v.nickname + ' kisiSesi=' + (kisi ? kisi.ses : '-') + ' moderator/abone=' + ozelUyeMi(ham0));
   if (!(sahip || kisi || g.tts_kosul === 'herkes' || ozelUyeMi(ham0))) return;
   let ses = kisi ? (kisi.ses === 'kadin' ? 'kadin' : 'erkek') : (g.tts_ses === 'kadin' ? 'kadin' : 'erkek');
   const m = metin.match(/^([ekEK])\s+(.+)$/);
-  if (m) { ses = m[1].toLowerCase() === 'k' ? 'kadin' : 'erkek'; metin = m[2]; }
+  // Listede seçilen kişinin sesi her zaman önceliklidir (moderatör de olsa); .e/.k yalnızca listede olmayanlar için
+  if (m) { if (!kisi) ses = m[1].toLowerCase() === 'k' ? 'kadin' : 'erkek'; metin = m[2]; }
   metin = metin.trim().slice(0, 220);
   if (!metin) return;
   io.to(token).emit('tts', { ad: v.nickname, metin, ses, hiz: Number(g.tts_hiz) || 1 });
