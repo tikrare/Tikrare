@@ -37,6 +37,26 @@ db.exec(`CREATE TABLE IF NOT EXISTS tts_kisi (
 for (const [c, v] of [['tts_ses', 'erkek'], ['tts_kosul', 'abone'], ['tts_hiz', '1'], ['begeni_renk', 'karisik'], ['begeni_sekil', 'daire'], ['begeni_efekt', 'nefes']]) {
   try { db.exec("ALTER TABLE users ADD COLUMN " + c + " TEXT NOT NULL DEFAULT '" + v + "'"); } catch (e) { /* sütun zaten var */ }
 }
+// ---------- Abonelik: ilk 7 gün ücretsiz deneme ----------
+const DENEME_GUN = 7;
+const GUN_MS = 24 * 60 * 60 * 1000;
+try { db.exec('ALTER TABLE users ADD COLUMN kayit_zaman INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* var */ }
+try { db.exec('ALTER TABLE users ADD COLUMN abonelik_bitis INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* var */ }
+db.prepare('UPDATE users SET kayit_zaman = ? WHERE kayit_zaman = 0').run(Date.now());
+
+// durum: 'deneme' | 'abone' | 'bitti' | 'admin'
+function abonelikDurum(k) {
+  if (!k) return { durum: 'bitti', kalanGun: 0, aktif: false };
+  if (k.is_admin) return { durum: 'admin', kalanGun: 9999, aktif: true };
+  const simdi = Date.now();
+  const denemeBitis = (k.kayit_zaman || 0) + DENEME_GUN * GUN_MS;
+  const abone = k.abonelik_bitis || 0;
+  if (abone > simdi) return { durum: 'abone', kalanGun: Math.ceil((abone - simdi) / GUN_MS), bitis: abone, aktif: true };
+  if (denemeBitis > simdi) return { durum: 'deneme', kalanGun: Math.ceil((denemeBitis - simdi) / GUN_MS), bitis: denemeBitis, aktif: true };
+  return { durum: 'bitti', kalanGun: 0, aktif: false };
+}
+function aboneAktifMi(k) { return abonelikDurum(k).aktif; }
+
 try { db.exec("ALTER TABLE users ADD COLUMN begeni_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
 try { db.exec("ALTER TABLE users ADD COLUMN jeton_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
 
@@ -75,8 +95,8 @@ app.post('/api/kayit', (req, res) => {
   if (var_mi) return res.status(400).json({ hata: 'Bu kullanıcı adı alınmış.' });
   const hash = bcrypt.hashSync(password, 10);
   const token = crypto.randomBytes(16).toString('hex');
-  const sonuc = db.prepare('INSERT INTO users (username, password_hash, token) VALUES (?, ?, ?)')
-    .run(username, hash, token);
+  const sonuc = db.prepare('INSERT INTO users (username, password_hash, token, kayit_zaman) VALUES (?, ?, ?, ?)')
+    .run(username, hash, token, Date.now());
   req.session.userId = sonuc.lastInsertRowid;
   res.json({ tamam: true });
 });
@@ -111,7 +131,7 @@ const yukle = multer({
 });
 
 app.get('/api/ben', girisGerekli, (req, res) => {
-  const k = db.prepare('SELECT username, tiktok_username, token FROM users WHERE id = ?')
+  const k = db.prepare('SELECT username, tiktok_username, token, is_admin, kayit_zaman, abonelik_bitis FROM users WHERE id = ?')
     .get(req.session.userId);
   const videolar = db.prepare('SELECT id, gift_name, file_name, format FROM gift_videos WHERE user_id = ?')
     .all(req.session.userId);
@@ -120,6 +140,7 @@ app.get('/api/ben', girisGerekli, (req, res) => {
   const kok = req.protocol + '://' + req.get('host');
   res.json({
     kullanici: k.username,
+    abonelik: abonelikDurum(k),
     tiktok: k.tiktok_username,
     videolar,
     izleyiciVideolar,
@@ -187,6 +208,8 @@ app.delete('/api/video/:id', girisGerekli, (req, res) => {
 io.on('connection', (soket) => {
   soket.on('katil', (token) => {
     if (typeof token !== 'string') return;
+    const sahip = db.prepare('SELECT is_admin, engelli, kayit_zaman, abonelik_bitis FROM users WHERE token = ?').get(token);
+    if (sahip && !sahip.engelli && !aboneAktifMi(sahip)) { soket.emit('abonelik-bitti'); return; }
     soket.join(token);
     const s = sayaclar[token];
     if (s) {
@@ -195,6 +218,18 @@ io.on('connection', (soket) => {
     }
   });
 });
+
+// Süresi biten kullanıcıların açık sayfalarını kapat (5 dakikada bir)
+setInterval(() => {
+  try {
+    db.prepare('SELECT token, is_admin, kayit_zaman, abonelik_bitis FROM users').all().forEach((k) => {
+      if (aboneAktifMi(k)) return;
+      io.in(k.token).emit('abonelik-bitti');
+      io.in(k.token).disconnectSockets(true);
+      if (baglantilar[k.token]) { try { baglantilar[k.token].disconnect(); } catch (e) {} delete baglantilar[k.token]; }
+    });
+  } catch (e) { console.log('abonelik kontrol hatasi', e.message); }
+}, 5 * 60 * 1000);
 
 function enIyiler(nesne, adet) {
   return Object.values(nesne).sort((a, b) => b.toplam - a.toplam).slice(0, adet);
@@ -358,7 +393,7 @@ function duzlestir(v) {
 
 function yayinaBaglanIc(kullanici, kopruMu) {
   const token = kullanici.token;
-  if (kullanici.engelli || baglantilar[token]) return;
+  if (kullanici.engelli || !aboneAktifMi(kullanici) || baglantilar[token]) return;
   if (!kopruMu && (!kullanici.tiktok_username || kopruAktifMi(token))) return;
 
   sayaclar[token] = sayaclar[token] || { jeton: {}, begeni: {} };
@@ -565,6 +600,7 @@ app.post('/api/kopru', express.json({ limit: '5mb' }), (req, res) => {
   if (typeof token !== 'string') return res.status(400).json({ hata: 'token yok' });
   const k = db.prepare('SELECT * FROM users WHERE token = ?').get(token);
   if (!k || k.engelli) return res.status(403).json({ hata: 'geçersiz token' });
+  if (!aboneAktifMi(k)) return res.status(402).json({ hata: 'Deneme süresi bitti, abonelik gerekli.' });
   kopruSon[token] = Date.now();
   let c = baglantilar[token];
   if (c && !c.kopru) {
@@ -812,11 +848,21 @@ function adminGerekli(req, res, next) {
 
 app.get('/api/admin/kullanicilar', adminGerekli, (req, res) => {
   res.json(db.prepare(`
-    SELECT u.id, u.username, u.tiktok_username, u.engelli, u.is_admin,
+    SELECT u.id, u.username, u.tiktok_username, u.engelli, u.is_admin, u.kayit_zaman, u.abonelik_bitis,
       (SELECT COUNT(*) FROM gift_videos g WHERE g.user_id = u.id) AS video_sayisi,
       (SELECT COALESCE(SUM(jeton), 0) FROM hediye_kayit h WHERE h.user_id = u.id) AS toplam_jeton
     FROM users u ORDER BY u.id DESC
-  `).all());
+  `).all().map((u) => Object.assign(u, { abonelik: abonelikDurum(u) })));
+});
+
+// Admin: kullanıcıya gün ekle (gun negatifse veya 0 ise aboneliği kapat)
+app.post('/api/admin/abonelik/:id', adminGerekli, (req, res) => {
+  const hedef = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!hedef) return res.status(404).json({ hata: 'Bulunamadı.' });
+  const gun = Math.max(0, Math.min(3650, Number(req.body.gun) || 0));
+  const yeni = gun === 0 ? 0 : Math.max(Date.now(), hedef.abonelik_bitis || 0) + gun * GUN_MS;
+  db.prepare('UPDATE users SET abonelik_bitis = ? WHERE id = ?').run(yeni, hedef.id);
+  res.json({ tamam: true });
 });
 
 app.post('/api/admin/engel/:id', adminGerekli, (req, res) => {

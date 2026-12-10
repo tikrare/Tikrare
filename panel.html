@@ -44,6 +44,7 @@
 <body>
 <div class="kap">
   <h1>Hoş geldin, <span id="kul"></span></h1>
+  <div id="abone" style="display:none;margin:10px 0;padding:12px 14px;border-radius:12px;font-weight:700"></div>
 
   <div class="kart" style="--r:#ffd400">
     <h3>1. TikTok kullanıcı adın</h3>
@@ -226,6 +227,14 @@
     document.getElementById('ljeton').value = b.linkler.jeton;
     document.getElementById('lbegeni').value = b.linkler.begeni;
     document.getElementById('ltts').value = b.linkler.tts || '';
+    (function () {
+      const a = b.abonelik || {}, el = document.getElementById('abone');
+      el.style.display = 'block';
+      if (a.durum === 'deneme') { el.style.background = '#1d4d2b'; el.textContent = 'Ücretsiz deneme: ' + a.kalanGun + ' gün kaldı. Sonrasında abonelik gerekir.'; }
+      else if (a.durum === 'abone') { el.style.background = '#1d3d5d'; el.textContent = 'Aboneliğin aktif: ' + a.kalanGun + ' gün kaldı.'; }
+      else if (a.durum === 'bitti') { el.style.background = '#6a1d2b'; el.textContent = 'Deneme süren bitti. Linkler durduruldu. Abonelik için yönetici ile iletişime geç.'; }
+      else el.style.display = 'none';
+    })();
     ttsAyarYukle(); ttsKisiYukle();
 
     const tablo = document.getElementById('tablo');
