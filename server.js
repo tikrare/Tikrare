@@ -513,8 +513,23 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     ).all(kullanici.id, hediyeAdi);
     // Aynı hediye için birden çok video varsa rastgele biri seçilir, art arda aynısı gelmez
     let video = null;
-    if (adaylar.length) {
-      const sonKey = hediyeAdi;
+    let kural = hediyeAdi;
+    let havuzAday = adaylar;
+    // Bu hediye için özel video yoksa, jeton değerine uygun kuralı ara ("jeton:100" = 100 ve üzeri tek hediye)
+    if (!havuzAday.length) {
+      const deger = Number(veri.diamondCount || 0) * Math.max(1, Number(veri.repeatCount || 1));
+      const kurallar = db.prepare("SELECT DISTINCT gift_name FROM gift_videos WHERE user_id = ? AND gift_name LIKE 'jeton:%'").all(kullanici.id)
+        .map((r) => ({ ad: r.gift_name, esik: Number(r.gift_name.slice(6)) }))
+        .filter((r) => r.esik > 0 && r.esik <= deger)
+        .sort((a, b) => b.esik - a.esik);
+      if (kurallar.length) {
+        kural = kurallar[0].ad;
+        havuzAday = db.prepare('SELECT id, file_name, format FROM gift_videos WHERE user_id = ? AND gift_name = ?').all(kullanici.id, kural);
+      }
+    }
+    if (havuzAday.length) {
+      const sonKey = kural;
+      const adaylar = havuzAday;
       let havuz = adaylar.length > 1 ? adaylar.filter((a) => a.id !== sonVideo[sonKey]) : adaylar;
       video = havuz[Math.floor(Math.random() * havuz.length)];
       sonVideo[sonKey] = video.id;

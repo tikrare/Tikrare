@@ -63,6 +63,12 @@
       <input id="hediye" placeholder="Listede yoksa adını yaz" onkeydown="if(event.key==='Enter')elleEkle()" style="flex:1;min-width:160px">
       <button onclick="elleEkle()">Ekle</button>
     </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
+      <span style="font-size:13px;color:#ffd45a">💰 Jeton değerine göre:</span>
+      <input id="jetonEsik" type="number" min="1" placeholder="örn. 100" style="width:110px">
+      <button onclick="jetonEkle()">Jeton kuralı ekle</button>
+    </div>
+    <div style="font-size:12px;color:#bbb;margin-bottom:6px">Örnek: 100 yazarsan, değeri 100 jeton ve üstü olan her tek hediyede bu video oynar. Hediyeye özel video varsa o öncelikli. Birden çok kural olursa en yüksek uygun olan çalışır.</div>
     <select id="bicim">
       <option value="916">9:16 dikey</option>
       <option value="43">4:3 yatay</option>
@@ -246,7 +252,7 @@
       const s = document.createElement('tr');
       s.innerHTML = '<td></td><td>' + (v.format === '43' ? '4:3' : '9:16') + '</td>' +
         '<td><button class="sil">Sil</button></td>';
-      s.children[0].textContent = v.gift_name;
+      s.children[0].textContent = etiket(v.gift_name);
       hediyeResmiEkle(s.children[0], v.gift_name);
       if (toplam[v.gift_name] > 1) s.children[0].appendChild(document.createTextNode(' (video ' + sayac[v.gift_name] + '/' + toplam[v.gift_name] + ')'));
       s.querySelector('button').onclick = async () => {
@@ -320,6 +326,20 @@
     secimiIsaretle();
   }
 
+  function etiket(ad) {
+    const m = /^jeton:(\d+)$/i.exec(String(ad));
+    return m ? '💰 ' + m[1] + ' jeton ve üzeri' : ad;
+  }
+  function jetonEkle() {
+    const i = document.getElementById('jetonEsik');
+    const n = Math.floor(Number(i.value));
+    if (!n || n < 1) { alert('Geçerli bir jeton sayısı yaz.'); return; }
+    const k = 'jeton:' + n;
+    if (!secilenler.has(k)) secilenler.set(k, { ad: k, dosyalar: [] });
+    i.value = '';
+    secimiIsaretle();
+  }
+
   function elleEkle() {
     const i = document.getElementById('hediye');
     const ad = i.value.trim();
@@ -337,7 +357,7 @@
       satir.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;margin:4px 0;border:1px solid #ff2bd6;border-radius:10px;background:rgba(255,43,214,.10)';
       const ad = document.createElement('b');
       ad.style.cssText = 'color:#ff9bea;min-width:110px';
-      ad.textContent = s.ad;
+      ad.textContent = etiket(s.ad);
       hediyeResmiEkle(ad, s.ad);
       const f = document.createElement('input');
       f.type = 'file'; f.accept = 'video/*'; f.multiple = true;
