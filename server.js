@@ -630,7 +630,7 @@ app.get('/api/durum', girisGerekli, (req, res) => {
 const RENKLER = ['karisik', 'turkuaz', 'pembe', 'yesil', 'turuncu', 'mor', 'altin'];
 const SEKILLER = ['daire', 'kare'];
 const EFEKTLER = ['sabit', 'nefes', 'yanip', 'gokkusagi'];
-const STILLER = ['klasik', 'ates', 'cerceve'];
+const STILLER = ['klasik', 'ates', 'cerceve', 'buz'];
 
 app.get('/api/gorunum/:token', (req, res) => {
   const k = db.prepare(
