@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video ayarları</title>
+<style>
+  body { margin: 0; padding: 24px; background: #0b0620; color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif; }
+  .kap { max-width: 760px; margin: 0 auto; }
+  h1 { margin-top: 0; }
+  .kart { padding: 20px; margin-bottom: 20px; border-radius: 16px;
+    background: rgba(255,255,255,0.05); border: 2px solid var(--r, #00f0ff);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--r, #00f0ff) 35%, transparent); }
+  input, select { padding: 10px; border-radius: 8px; border: 1px solid #444;
+    background: #150d35; color: #fff; font-size: 15px; margin: 4px 6px 4px 0; }
+  label { display: inline-block; margin-right: 10px; }
+  button { padding: 10px 16px; border: 0; border-radius: 8px; font-weight: 700;
+    cursor: pointer; background: #00f0ff; color: #000; }
+  button.sil { background: #ff6b8a; }
+  .link { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .link span { min-width: 120px; font-weight: 700; }
+  .link input { flex: 1; margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px; text-align: left; border-bottom: 1px solid #333; }
+  #durum { min-height: 20px; color: #39ff14; }
+
+  .izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px;
+    max-height: 290px; overflow-y: auto; margin: 8px 0; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.25); }
+  .izgara .bilgi { grid-column: 1 / -1; color: #bbb; padding: 14px; text-align: center; }
+  .hed { position: relative; cursor: pointer; text-align: center; padding: 8px 4px 6px; border-radius: 12px;
+    background: rgba(255,255,255,.06); border: 2px solid transparent; user-select: none; }
+  .hed:hover { background: rgba(255,255,255,.12); }
+  .hed.sec { border-color: #ff2bd6; background: rgba(255,43,214,.2); box-shadow: 0 0 12px rgba(255,43,214,.55); }
+  .hed img { width: 54px; height: 54px; object-fit: contain; display: block; margin: 0 auto 4px; }
+  .hed .harf { width: 54px; height: 54px; margin: 0 auto 4px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-weight: 800; font-size: 20px; background: linear-gradient(145deg, #ff2bd6, #7a1fa2); }
+  .hed .hn { display: block; font-size: 12px; line-height: 1.15; word-break: break-word; }
+  .hed .hc { display: block; font-size: 11px; color: #ffd400; margin-top: 2px; }
+  .hed.var::after { content: '✓'; position: absolute; top: 4px; right: 6px; color: #39ff14; font-weight: 900; font-size: 14px; }
+  img.kucuk { width: 26px; height: 26px; object-fit: contain; vertical-align: middle; margin-right: 8px; }
+  .panelde { display: none; }
+</style>
+</head>
+<body>
+<div class="kap">
+  <p style="margin:0 0 8px"><a href="/panel.html" style="color:#00f0ff;font-weight:700;text-decoration:none">← Panele dön</a></p>
+  <h1>Video ayarları <small style="font-size:14px;color:#bbb;font-weight:400">(<span id="kul"></span>)</small></h1>
+  <div id="abone" style="display:none;margin:10px 0;padding:12px 14px;border-radius:12px;font-weight:700"></div>
+
+  <div class="kart panelde" style="--r:#ffd400">
+    <h3>1. TikTok kullanıcı adın</h3>
+    <input id="tiktok" placeholder="@kullaniciadi">
+    <button onclick="tiktokKaydet()">Kaydet ve bağlan</button>
+    <div id="durum"></div>
+  </div>
+
+  <div class="kart" style="--r:#ff2bd6">
+    <h3>2. Hediye için video ekle</h3>
+    <input id="hediyeAra" placeholder="Hediye ara..." oninput="hediyeCiz()" style="width:100%;box-sizing:border-box">
+    <div id="hediyeIzgara" class="izgara"><div class="bilgi">Hediyeler yükleniyor...</div></div>
+    <div style="font-size:13px;color:#bbb;margin:2px 0 6px">Birden çok hediye seçebilirsin: hediyelere tek tek tıkla, her birinin altında kendi videosunu seç, sonra "Hepsini yükle"ye bas. Seçili hediyeye tekrar tıklarsan seçim kalkar.</div>
+    <div id="secimListesi"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+      <input id="hediye" placeholder="Listede yoksa adını yaz" onkeydown="if(event.key==='Enter')elleEkle()" style="flex:1;min-width:160px">
+      <button onclick="elleEkle()">Ekle</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;align-items:center">
+      <span style="font-size:13px;color:#ffd45a">💰 Jeton değerine göre:</span>
+      <input id="jetonEsik" type="number" min="1" placeholder="örn. 100" style="width:110px">
+      <button onclick="jetonEkle()">Jeton kuralı ekle</button>
+    </div>
+    <div style="font-size:12px;color:#bbb;margin-bottom:6px">Örnek: 100 yazarsan, değeri 100 jeton ve üstü olan her tek hediyede bu video oynar. Hediyeye özel video varsa o öncelikli. Birden çok kural olursa en yüksek uygun olan çalışır.</div>
+    <select id="bicim">
+      <option value="916">9:16 dikey</option>
+      <option value="43">4:3 yatay</option>
+    </select>
+    <button onclick="videoYukle()">Hepsini yükle</button>
+    <table>
+      <thead><tr><th>Hediye</th><th>Biçim</th><th></th></tr></thead>
+      <tbody id="tablo"></tbody>
+    </table>
+  </div>
+
+  <div class="kart" style="--r:#ff9f1a">
+    <h3>Kişiye özel video</h3>
+    <p style="margin:0 0 8px;color:#bbb">Belirli bir izleyici için, onun TikTok kullanıcı adına video bağla.</p>
+    <input id="kisi" placeholder="İzleyici kullanıcı adı">
+    <select id="ktetik">
+      <option value="giris">Yayına girince</option>
+      <option value="yorum">İlk yorumunu yazınca</option>
+      <option value="hediye">Hediye atınca</option>
+    </select>
+    <select id="kbicim">
+      <option value="916">9:16 dikey</option>
+      <option value="43">4:3 yatay</option>
+    </select>
+    <input id="kdosya" type="file" accept="video/*">
+    <button onclick="kisiYukle()">Yükle</button>
+    <table>
+      <thead><tr><th>İzleyici</th><th>Ne zaman</th><th>Biçim</th><th></th></tr></thead>
+      <tbody id="ktablo"></tbody>
+    </table>
+  </div>
+
+  <div class="kart panelde" style="--r:#39ff14">
+    <h3>3. Live Studio’ya eklenecek linkler</h3>
+    <div class="link"><span>Video 9:16</span><input id="l916" readonly><button onclick="kopyala('l916')">Kopyala</button></div>
+    <div class="link"><span>Video 4:3</span><input id="l43" readonly><button onclick="kopyala('l43')">Kopyala</button></div>
+    <div class="link"><span>Jeton sırası</span><input id="ljeton" readonly><button onclick="kopyala('ljeton')">Kopyala</button></div>
+    <div class="link"><span>Beğeni sırası</span><input id="lbegeni" readonly><button onclick="kopyala('lbegeni')">Kopyala</button></div>
+    <div class="link"><span>En büyük hediye</span><input id="lenbuyuk" readonly><button onclick="kopyala('lenbuyuk')">Kopyala</button><button onclick="enBuyukSifirla()">Sıfırla</button></div>
+    <div class="link"><span>TTS sohbet</span><input id="ltts" readonly><button onclick="kopyala('ltts')">Kopyala</button></div>
+    <button class="sil" onclick="sifirla()">Sayaçları sıfırla</button>
+    <a href="/api/olaylar" target="_blank" style="color:#9bd;margin-left:14px">Son olayları göster (kontrol)</a>
+  </div>
+
+  <div class="kart panelde" style="--r:#9b5cff">
+    <h3>4. Jeton sırası görünümü</h3>
+    <p style="margin:0 0 8px;color:#bbb;font-size:13px">Renk, şekil ve efekt seçenekleri Klasik tasarım içindir.</p>
+    <label>Tasarım
+      <select id="gstil">
+        <option value="klasik">Klasik</option>
+        <option value="ates">Ateş (alevli halka)</option>
+        <option value="cerceve">Çerçeveli (başlıklı TOP 5)</option>
+        <option value="buz">Buzlu Azerbaycan (bayraklı TOP 5)</option>
+      </select>
+    </label>
+    <label>Renk
+      <select id="grenk">
+        <option value="karisik">Karışık</option>
+        <option value="turkuaz">Turkuaz</option>
+        <option value="pembe">Pembe</option>
+        <option value="yesil">Yeşil</option>
+        <option value="turuncu">Turuncu</option>
+        <option value="mor">Mor</option>
+        <option value="altin">Altın</option>
+      </select>
+    </label>
+    <label>Şekil
+      <select id="gsekil">
+        <option value="daire">Daire</option>
+        <option value="kare">Yuvarlak kare</option>
+      </select>
+    </label>
+    <label>Efekt
+      <select id="gefekt">
+        <option value="sabit">Sabit parlama</option>
+        <option value="nefes">Nefes alma</option>
+        <option value="yanip">Yanıp sönme</option>
+        <option value="gokkusagi">Dönen gökkuşağı</option>
+      </select>
+    </label>
+    <button onclick="gorunumKaydet()">Uygula</button>
+  </div>
+
+  <div class="kart panelde" style="--r:#5cc8ff">
+    <h3>6. TTS sohbet (Azerbaycanca sesli okuma)</h3>
+    <div style="font-size:13px;color:#bbb;margin-bottom:6px">Abone, süper fan veya moderatör olan izleyici yorumu <b>nokta</b> ile başlatırsa okunur:<br>
+      <b>. metin</b> → seçili varsayılan ses &nbsp;|&nbsp; <b>.e metin</b> → erkek sesi &nbsp;|&nbsp; <b>.k metin</b> → kız sesi.<br>
+      "TTS sohbet" bağlantısını Live Studio'ya Link kaynağı olarak ekle.</div>
+    <label>Varsayılan ses
+      <select id="ttsSes"><option value="erkek">Olgun erkek</option><option value="kadin">Olgun kız</option></select>
+    </label>
+    <label>Kim yazabilir
+      <select id="ttsKosul"><option value="abone">Abone, süper fan ve moderatörler</option><option value="herkes">Herkes (sadece deneme için)</option></select>
+    </label>
+    <label>Hız
+      <select id="ttsHiz"><option value="0.9">Yavaş</option><option value="1">Normal</option><option value="1.15">Hızlı</option></select>
+    </label>
+    <button onclick="ttsKaydet()">Kaydet</button>
+    <button onclick="ttsDene('erkek')">Erkek sesini dene</button>
+    <button onclick="ttsDene('kadin')">Kız sesini dene</button>
+    <div id="ttsBilgi" style="font-size:12px;color:#ffd45a;margin-top:6px"></div>
+    <div style="margin-top:14px;font-size:13px;color:#bbb"><b>Kişiye özel ses</b> — TikTok kullanıcı adını (veya görünen adını) yaz, erkek mi kız mı seç. Listedeki kişi abone olmasa bile nokta ile yazınca okunur.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+      <input id="kisiAd" placeholder="Kullanıcı adı (örn. ahmet123)" style="flex:1;min-width:160px">
+      <select id="kisiSes"><option value="erkek">Erkek sesi</option><option value="kadin">Kız sesi</option></select>
+      <button onclick="kisiEkle()">Ekle</button>
+    </div>
+    <div id="kisiListe" style="margin-top:8px;font-size:14px"></div>
+  </div>
+
+  <div class="kart panelde" style="--r:#ff3b4a">
+    <h3>5. Beğeni sırası tasarımı</h3>
+    <label>Tasarım
+      <select id="bstil">
+        <option value="klasik">Klasik</option>
+        <option value="kizil">Kızıl Taht (taçlı, neon kırmızı)</option>
+        <option value="buz">Buzlu Azerbaycan (bayraklı, buz çerçeveli)</option>
+      </select>
+    </label>
+    <p style="margin:0 0 8px;color:#bbb;font-size:13px">Renk, şekil ve efekt seçenekleri Klasik tasarım içindir.</p>
+    <label>Renk
+      <select id="brenk">
+        <option value="karisik">Karışık (altın, gümüş, bronz)</option>
+        <option value="turkuaz">Turkuaz</option>
+        <option value="pembe">Pembe</option>
+        <option value="yesil">Yeşil</option>
+        <option value="turuncu">Turuncu</option>
+        <option value="mor">Mor</option>
+        <option value="altin">Altın</option>
+      </select>
+    </label>
+    <label>Şekil
+      <select id="bsekil">
+        <option value="daire">Daire</option>
+        <option value="kare">Yuvarlak kare</option>
+      </select>
+    </label>
+    <label>Efekt
+      <select id="befekt">
+        <option value="sabit">Sabit parlama</option>
+        <option value="nefes">Nefes alma</option>
+        <option value="yanip">Yanıp sönme</option>
+        <option value="gokkusagi">Dönen gökkuşağı</option>
+      </select>
+    </label>
+    <button onclick="begeniGorunumKaydet()">Uygula</button>
+  </div>
+
+  <button class="sil" onclick="cikis()">Çıkış yap</button>
+</div>
+
+<script>
+  async function yukle() {
+    const r = await fetch('/api/ben');
+    if (r.status === 401) { location.href = '/'; return; }
+    const b = await r.json();
+    document.getElementById('kul').textContent = b.kullanici;
+    mevcutAdlar = new Set(b.videolar.map((v) => String(v.gift_name).toLowerCase()));
+    mevcutIsaretle();
+    document.getElementById('tiktok').value = b.tiktok ? '@' + b.tiktok : '';
+    document.getElementById('l916').value = b.linkler.video916;
+    document.getElementById('l43').value = b.linkler.video43;
+    document.getElementById('ljeton').value = b.linkler.jeton;
+    document.getElementById('lbegeni').value = b.linkler.begeni;
+    document.getElementById('lenbuyuk').value = b.linkler.enbuyuk || '';
+    document.getElementById('ltts').value = b.linkler.tts || '';
+    (function () {
+      const a = b.abonelik || {}, el = document.getElementById('abone');
+      el.style.display = 'block';
+      if (a.durum === 'deneme') { el.style.background = '#1d4d2b'; el.textContent = 'Ücretsiz deneme: ' + a.kalanGun + ' gün kaldı. Sonrasında abonelik gerekir.'; }
+      else if (a.durum === 'abone') { el.style.background = '#1d3d5d'; el.textContent = 'Aboneliğin aktif: ' + a.kalanGun + ' gün kaldı.'; }
+      else if (a.durum === 'bitti') { el.style.background = '#6a1d2b'; el.textContent = 'Deneme süren bitti. Linkler durduruldu. Abonelik için yönetici ile iletişime geç.'; }
+      else el.style.display = 'none';
+    })();
+    ttsAyarYukle(); ttsKisiYukle();
+
+    const tablo = document.getElementById('tablo');
+    tablo.innerHTML = '';
+    const sayac = {}, toplam = {};
+    b.videolar.forEach((v) => { toplam[v.gift_name] = (toplam[v.gift_name] || 0) + 1; });
+    b.videolar.forEach((v) => {
+      sayac[v.gift_name] = (sayac[v.gift_name] || 0) + 1;
+      const s = document.createElement('tr');
+      s.innerHTML = '<td></td><td>' + (v.format === '43' ? '4:3' : '9:16') + '</td>' +
+        '<td><button class="sil">Sil</button></td>';
+      s.children[0].textContent = etiket(v.gift_name);
+      hediyeResmiEkle(s.children[0], v.gift_name);
+      if (toplam[v.gift_name] > 1) s.children[0].appendChild(document.createTextNode(' (video ' + sayac[v.gift_name] + '/' + toplam[v.gift_name] + ')'));
+      s.querySelector('button').onclick = async () => {
+        await fetch('/api/video/' + v.id, { method: 'DELETE' });
+        yukle();
+      };
+      tablo.appendChild(s);
+    });
+
+    const adlar = { giris: 'Yayına girince', yorum: 'İlk yorumda', hediye: 'Hediye atınca' };
+    const kt = document.getElementById('ktablo');
+    kt.innerHTML = '';
+    (b.izleyiciVideolar || []).forEach((v) => {
+      const s = document.createElement('tr');
+      s.innerHTML = '<td></td><td>' + (adlar[v.tetik] || v.tetik) + '</td><td>' +
+        (v.format === '43' ? '4:3' : '9:16') + '</td><td><button class="sil">Sil</button></td>';
+      s.children[0].textContent = '@' + v.izleyici;
+      s.querySelector('button').onclick = async () => {
+        await fetch('/api/izleyici-video/' + v.id, { method: 'DELETE' });
+        yukle();
+      };
+      kt.appendChild(s);
+    });
+
+    const g = await (await fetch('/api/gorunum/' + b.linkler.jeton.split('/').pop())).json();
+    document.getElementById('grenk').value = g.renk;
+    document.getElementById('gstil').value = g.stil || 'klasik';
+    document.getElementById('gsekil').value = g.sekil;
+    document.getElementById('gefekt').value = g.efekt;
+    try {
+      const bg = await (await fetch('/api/begeni-gorunum/' + b.linkler.begeni.split('/').pop())).json();
+      document.getElementById('bstil').value = bg.stil || 'klasik';
+      document.getElementById('brenk').value = bg.renk || 'karisik';
+      document.getElementById('bsekil').value = bg.sekil || 'daire';
+      document.getElementById('befekt').value = bg.efekt || 'nefes';
+    } catch (e) {}
+  }
+
+
+  let hediyeler = [];
+  let katalog = {};
+  let mevcutAdlar = new Set();
+
+  function hediyeResmiEkle(hucre, ad) {
+    const g = katalog[String(ad).toLowerCase()];
+    if (g && g.resim) {
+      const im = document.createElement('img');
+      im.className = 'kucuk';
+      im.referrerPolicy = 'no-referrer';
+      im.alt = '';
+      im.src = g.resim;
+      im.onerror = () => im.remove();
+      hucre.prepend(im);
+    }
+  }
+
+  const secilenler = new Map(); // küçük harfli ad -> { ad, dosyalar: [] }
+
+  function secimiIsaretle() {
+    document.querySelectorAll('#hediyeIzgara .hed').forEach((e) => {
+      e.classList.toggle('sec', secilenler.has(e.dataset.ad));
+    });
+    secimCiz();
+  }
+
+  function secimToggle(ad) {
+    const k = ad.trim().toLowerCase();
+    if (!k) return;
+    if (secilenler.has(k)) secilenler.delete(k);
+    else secilenler.set(k, { ad: ad.trim(), dosyalar: [] });
+    secimiIsaretle();
+  }
+
+  function etiket(ad) {
+    const m = /^jeton:(\d+)$/i.exec(String(ad));
+    return m ? '💰 ' + m[1] + ' jeton ve üzeri' : ad;
+  }
+  function jetonEkle() {
+    const i = document.getElementById('jetonEsik');
+    const n = Math.floor(Number(i.value));
+    if (!n || n < 1) { alert('Geçerli bir jeton sayısı yaz.'); return; }
+    const k = 'jeton:' + n;
+    if (!secilenler.has(k)) secilenler.set(k, { ad: k, dosyalar: [] });
+    i.value = '';
+    secimiIsaretle();
+  }
+
+  function elleEkle() {
+    const i = document.getElementById('hediye');
+    const ad = i.value.trim();
+    if (!ad) return;
+    if (!secilenler.has(ad.toLowerCase())) secilenler.set(ad.toLowerCase(), { ad, dosyalar: [] });
+    i.value = '';
+    secimiIsaretle();
+  }
+
+  function secimCiz() {
+    const kap = document.getElementById('secimListesi');
+    kap.innerHTML = '';
+    secilenler.forEach((s, k) => {
+      const satir = document.createElement('div');
+      satir.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;margin:4px 0;border:1px solid #ff2bd6;border-radius:10px;background:rgba(255,43,214,.10)';
+      const ad = document.createElement('b');
+      ad.style.cssText = 'color:#ff9bea;min-width:110px';
+      ad.textContent = etiket(s.ad);
+      hediyeResmiEkle(ad, s.ad);
+      const f = document.createElement('input');
+      f.type = 'file'; f.accept = 'video/*'; f.multiple = true;
+      f.onchange = () => { s.dosyalar = Array.from(f.files); sayi.textContent = s.dosyalar.length ? s.dosyalar.length + ' video seçildi' : ''; };
+      const sayi = document.createElement('span');
+      sayi.style.cssText = 'color:#39ff14;font-size:12px';
+      sayi.textContent = s.dosyalar.length ? s.dosyalar.length + ' video seçildi' : '';
+      const x = document.createElement('button');
+      x.className = 'sil'; x.textContent = 'Kaldır';
+      x.onclick = () => { secilenler.delete(k); secimiIsaretle(); };
+      satir.append(ad, f, sayi, x);
+      kap.appendChild(satir);
+    });
+  }
+
+  function mevcutIsaretle() {
+    document.querySelectorAll('#hediyeIzgara .hed').forEach((e) => {
+      e.classList.toggle('var', mevcutAdlar.has(e.dataset.ad));
+    });
+  }
+
+  function hediyeCiz() {
+    const kap = document.getElementById('hediyeIzgara');
+    const filtre = document.getElementById('hediyeAra').value.trim().toLowerCase();
+    kap.innerHTML = '';
+    const liste = hediyeler.filter((h) => !filtre || h.ad.toLowerCase().indexOf(filtre) !== -1);
+    if (!liste.length) {
+      kap.innerHTML = '<div class="bilgi">' + (hediyeler.length ? 'Eşleşen hediye yok.' : 'Hediye listesi alınamadı, adı aşağıya elle yaz.') + '</div>';
+      return;
+    }
+    liste.forEach((h) => {
+      const d = document.createElement('div');
+      d.className = 'hed';
+      d.dataset.ad = h.ad.toLowerCase();
+      d.title = h.ad;
+      if (h.resim) {
+        const im = document.createElement('img');
+        im.referrerPolicy = 'no-referrer';
+        im.alt = '';
+        im.src = h.resim;
+        im.onerror = () => {
+          const harf = document.createElement('div');
+          harf.className = 'harf';
+          harf.textContent = h.ad.charAt(0).toUpperCase();
+          im.replaceWith(harf);
+        };
+        d.appendChild(im);
+      } else {
+        const harf = document.createElement('div');
+        harf.className = 'harf';
+        harf.textContent = h.ad.charAt(0).toUpperCase();
+        d.appendChild(harf);
+      }
+      const n = document.createElement('span');
+      n.className = 'hn';
+      n.textContent = h.ad;
+      d.appendChild(n);
+      if (h.jeton) {
+        const c = document.createElement('span');
+        c.className = 'hc';
+        c.textContent = h.jeton + ' jeton';
+        d.appendChild(c);
+      }
+      d.onclick = () => secimToggle(h.ad);
+      kap.appendChild(d);
+    });
+    secimiIsaretle();
+    mevcutIsaretle();
+  }
+
+  async function hediyeleriYukle() {
+    try {
+      const r = await fetch('/api/hediyeler');
+      const d = await r.json();
+      hediyeler = d.liste || [];
+      katalog = {};
+      hediyeler.forEach((h) => { katalog[h.ad.toLowerCase()] = h; });
+    } catch (e) {
+      hediyeler = [];
+    }
+    hediyeCiz();
+    yukle();
+  }
+
+  async function tiktokKaydet() {
+    await fetch('/api/tiktok-kullanici', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tiktok: document.getElementById('tiktok').value })
+    });
+    await fetch('/api/baglan', { method: 'POST' });
+    durumTakip();
+  }
+
+  async function durumTakip() {
+    const e = document.getElementById('durum');
+    e.style.color = '#ffd400';
+    e.textContent = 'Bağlanılıyor...';
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const d = await (await fetch('/api/durum')).json();
+      if (d.durum === 'bagli') { e.style.color = '#39ff14'; e.textContent = 'Bağlandı, yayın dinleniyor.'; return; }
+      if (d.durum === 'hata') { e.style.color = '#ff6b8a'; e.textContent = 'Bağlanamadı: ' + d.mesaj; return; }
+    }
+    e.textContent = 'Hâlâ bağlanılıyor, biraz sürebilir.';
+  }
+
+  async function videoYukle() {
+    if (!secilenler.size) { alert('Önce en az bir hediye seç.'); return; }
+    const eksik = [];
+    secilenler.forEach((s) => { if (!s.dosyalar.length) eksik.push(s.ad); });
+    if (eksik.length) { alert('Şu hediyeler için video seçmedin: ' + eksik.join(', ')); return; }
+    const bicim = document.getElementById('bicim').value;
+    const hatalar = [];
+    for (const [k, s] of Array.from(secilenler.entries())) {
+      const f = new FormData();
+      f.append('hediye', s.ad);
+      f.append('bicim', bicim);
+      s.dosyalar.forEach((d) => f.append('video', d));
+      try {
+        const r = await fetch('/api/video', { method: 'POST', body: f });
+        if (r.ok) secilenler.delete(k); else hatalar.push(s.ad);
+      } catch (e) { hatalar.push(s.ad); }
+    }
+    secimiIsaretle();
+    yukle();
+    if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 100 MB sınırı var).');
+  }
+
+  async function kisiYukle() {
+    const d = document.getElementById('kdosya').files[0];
+    const k = document.getElementById('kisi').value.trim();
+    if (!d || !k) { alert('İzleyici adı ve video seç.'); return; }
+    const f = new FormData();
+    f.append('izleyici', k);
+    f.append('tetik', document.getElementById('ktetik').value);
+    f.append('bicim', document.getElementById('kbicim').value);
+    f.append('video', d);
+    await fetch('/api/izleyici-video', { method: 'POST', body: f });
+    document.getElementById('kisi').value = '';
+    document.getElementById('kdosya').value = '';
+    yukle();
+  }
+
+  async function gorunumKaydet() {
+    await fetch('/api/gorunum', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stil: document.getElementById('gstil').value,
+        renk: document.getElementById('grenk').value,
+        sekil: document.getElementById('gsekil').value,
+        efekt: document.getElementById('gefekt').value
+      })
+    });
+  }
+
+  async function enBuyukSifirla() {
+    if (!confirm('En büyük hediye sıfırlansın mı?')) return;
+    await fetch('/api/enbuyuk-sifirla', { method: 'POST' });
+  }
+
+  async function ttsAyarYukle() {
+    try {
+      const a = await (await fetch('/api/tts-ayar')).json();
+      document.getElementById('ttsSes').value = a.ses;
+      document.getElementById('ttsKosul').value = a.kosul;
+      document.getElementById('ttsHiz').value = String(a.hiz);
+      document.getElementById('ttsBilgi').textContent = a.motor ? '' : 'Not: Sunucuda ses motoru yok, sesler tarayıcının/Windows’un seslerinden okunacak.';
+    } catch (e) {}
+  }
+  async function ttsKisiYukle() {
+    try {
+      const l = await (await fetch('/api/tts-kisiler')).json();
+      const el = document.getElementById('kisiListe');
+      el.innerHTML = '';
+      l.forEach(k => {
+        const d = document.createElement('div');
+        d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #333';
+        const t = document.createElement('span');
+        t.textContent = '@' + k.izleyici + ' → ' + (k.ses === 'kadin' ? 'Kız sesi' : 'Erkek sesi');
+        const b = document.createElement('button');
+        b.textContent = 'Sil';
+        b.onclick = async () => { await fetch('/api/tts-kisiler/' + k.id, { method: 'DELETE' }); ttsKisiYukle(); };
+        d.appendChild(t); d.appendChild(b); el.appendChild(d);
+      });
+    } catch (e) {}
+  }
+  async function kisiEkle() {
+    const ad = document.getElementById('kisiAd').value.trim();
+    if (!ad) return;
+    await fetch('/api/tts-kisiler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ izleyici: ad, ses: document.getElementById('kisiSes').value }) });
+    document.getElementById('kisiAd').value = '';
+    ttsKisiYukle();
+  }
+  async function ttsKaydet() {
+    await fetch('/api/tts-ayar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ses: document.getElementById('ttsSes').value, kosul: document.getElementById('ttsKosul').value, hiz: document.getElementById('ttsHiz').value }) });
+    document.getElementById('ttsBilgi').textContent = 'Kaydedildi.';
+  }
+  async function ttsDene(ses) {
+    await ttsKaydet();
+    await fetch('/api/tts-dene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ses }) });
+    document.getElementById('ttsBilgi').textContent = 'Deneme gönderildi: TTS sohbet sayfası açıksa (Live Studio ya da tarayıcı sekmesi) ses duyulur.';
+  }
+
+  async function begeniGorunumKaydet() {
+    await fetch('/api/begeni-gorunum', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stil: document.getElementById('bstil').value,
+        renk: document.getElementById('brenk').value,
+        sekil: document.getElementById('bsekil').value,
+        efekt: document.getElementById('befekt').value
+      })
+    });
+  }
+
+  function kopyala(id) {
+    const e = document.getElementById(id);
+    e.select();
+    navigator.clipboard.writeText(e.value);
+  }
+
+  async function sifirla() { await fetch('/api/sayac-sifirla', { method: 'POST' }); }
+
+  async function cikis() {
+    await fetch('/api/cikis', { method: 'POST' });
+    location.href = '/';
+  }
+
+  yukle();
+  hediyeleriYukle();
+</script>
+</body>
+</html>

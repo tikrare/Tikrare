@@ -1020,6 +1020,8 @@ app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));
 app.get('/tts/:token', sayfa('tts.html'));
 app.use('/uploads', express.static(UPLOAD_DIR));
 app.get('/panel.html', sayfa('panel.html'));
+app.get('/videolar', sayfa('videolar.html'));
+app.get('/videolar.html', sayfa('videolar.html'));
 
 const PORT = process.env.PORT || 3000;
 try {
