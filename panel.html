@@ -56,14 +56,17 @@
     <h3>2. Hediye için video ekle</h3>
     <input id="hediyeAra" placeholder="Hediye ara..." oninput="hediyeCiz()" style="width:100%;box-sizing:border-box">
     <div id="hediyeIzgara" class="izgara"><div class="bilgi">Hediyeler yükleniyor...</div></div>
-    <div style="margin:2px 0 6px">Seçilen hediye: <b id="secilenAd" style="color:#ff9bea">-</b></div>
-    <input id="hediye" placeholder="Listede yoksa adını yaz" oninput="secimiIsaretle()">
+    <div style="font-size:13px;color:#bbb;margin:2px 0 6px">Birden çok hediye seçebilirsin: hediyelere tek tek tıkla, her birinin altında kendi videosunu seç, sonra "Hepsini yükle"ye bas. Seçili hediyeye tekrar tıklarsan seçim kalkar.</div>
+    <div id="secimListesi"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+      <input id="hediye" placeholder="Listede yoksa adını yaz" onkeydown="if(event.key==='Enter')elleEkle()" style="flex:1;min-width:160px">
+      <button onclick="elleEkle()">Ekle</button>
+    </div>
     <select id="bicim">
       <option value="916">9:16 dikey</option>
       <option value="43">4:3 yatay</option>
     </select>
-    <input id="dosya" type="file" accept="video/*">
-    <button onclick="videoYukle()">Yükle</button>
+    <button onclick="videoYukle()">Hepsini yükle</button>
     <table>
       <thead><tr><th>Hediye</th><th>Biçim</th><th></th></tr></thead>
       <tbody id="tablo"></tbody>
@@ -195,12 +198,16 @@
 
     const tablo = document.getElementById('tablo');
     tablo.innerHTML = '';
+    const sayac = {}, toplam = {};
+    b.videolar.forEach((v) => { toplam[v.gift_name] = (toplam[v.gift_name] || 0) + 1; });
     b.videolar.forEach((v) => {
+      sayac[v.gift_name] = (sayac[v.gift_name] || 0) + 1;
       const s = document.createElement('tr');
       s.innerHTML = '<td></td><td>' + (v.format === '43' ? '4:3' : '9:16') + '</td>' +
         '<td><button class="sil">Sil</button></td>';
       s.children[0].textContent = v.gift_name;
       hediyeResmiEkle(s.children[0], v.gift_name);
+      if (toplam[v.gift_name] > 1) s.children[0].appendChild(document.createTextNode(' (video ' + sayac[v.gift_name] + '/' + toplam[v.gift_name] + ')'));
       s.querySelector('button').onclick = async () => {
         await fetch('/api/video/' + v.id, { method: 'DELETE' });
         yukle();
@@ -255,12 +262,53 @@
     }
   }
 
+  const secilenler = new Map(); // küçük harfli ad -> { ad, dosyalar: [] }
+
   function secimiIsaretle() {
-    const ad = document.getElementById('hediye').value.trim();
-    document.getElementById('secilenAd').textContent = ad || '-';
-    const kucuk = ad.toLowerCase();
     document.querySelectorAll('#hediyeIzgara .hed').forEach((e) => {
-      e.classList.toggle('sec', e.dataset.ad === kucuk);
+      e.classList.toggle('sec', secilenler.has(e.dataset.ad));
+    });
+    secimCiz();
+  }
+
+  function secimToggle(ad) {
+    const k = ad.trim().toLowerCase();
+    if (!k) return;
+    if (secilenler.has(k)) secilenler.delete(k);
+    else secilenler.set(k, { ad: ad.trim(), dosyalar: [] });
+    secimiIsaretle();
+  }
+
+  function elleEkle() {
+    const i = document.getElementById('hediye');
+    const ad = i.value.trim();
+    if (!ad) return;
+    if (!secilenler.has(ad.toLowerCase())) secilenler.set(ad.toLowerCase(), { ad, dosyalar: [] });
+    i.value = '';
+    secimiIsaretle();
+  }
+
+  function secimCiz() {
+    const kap = document.getElementById('secimListesi');
+    kap.innerHTML = '';
+    secilenler.forEach((s, k) => {
+      const satir = document.createElement('div');
+      satir.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;margin:4px 0;border:1px solid #ff2bd6;border-radius:10px;background:rgba(255,43,214,.10)';
+      const ad = document.createElement('b');
+      ad.style.cssText = 'color:#ff9bea;min-width:110px';
+      ad.textContent = s.ad;
+      hediyeResmiEkle(ad, s.ad);
+      const f = document.createElement('input');
+      f.type = 'file'; f.accept = 'video/*'; f.multiple = true;
+      f.onchange = () => { s.dosyalar = Array.from(f.files); sayi.textContent = s.dosyalar.length ? s.dosyalar.length + ' video seçildi' : ''; };
+      const sayi = document.createElement('span');
+      sayi.style.cssText = 'color:#39ff14;font-size:12px';
+      sayi.textContent = s.dosyalar.length ? s.dosyalar.length + ' video seçildi' : '';
+      const x = document.createElement('button');
+      x.className = 'sil'; x.textContent = 'Kaldır';
+      x.onclick = () => { secilenler.delete(k); secimiIsaretle(); };
+      satir.append(ad, f, sayi, x);
+      kap.appendChild(satir);
     });
   }
 
@@ -312,10 +360,7 @@
         c.textContent = h.jeton + ' jeton';
         d.appendChild(c);
       }
-      d.onclick = () => {
-        document.getElementById('hediye').value = h.ad;
-        secimiIsaretle();
-      };
+      d.onclick = () => secimToggle(h.ad);
       kap.appendChild(d);
     });
     secimiIsaretle();
@@ -360,18 +405,25 @@
   }
 
   async function videoYukle() {
-    const d = document.getElementById('dosya').files[0];
-    const h = document.getElementById('hediye').value.trim();
-    if (!d || !h) { alert('Hediye adı ve video seç.'); return; }
-    const f = new FormData();
-    f.append('hediye', h);
-    f.append('bicim', document.getElementById('bicim').value);
-    f.append('video', d);
-    await fetch('/api/video', { method: 'POST', body: f });
-    document.getElementById('hediye').value = '';
-    document.getElementById('dosya').value = '';
+    if (!secilenler.size) { alert('Önce en az bir hediye seç.'); return; }
+    const eksik = [];
+    secilenler.forEach((s) => { if (!s.dosyalar.length) eksik.push(s.ad); });
+    if (eksik.length) { alert('Şu hediyeler için video seçmedin: ' + eksik.join(', ')); return; }
+    const bicim = document.getElementById('bicim').value;
+    const hatalar = [];
+    for (const [k, s] of Array.from(secilenler.entries())) {
+      const f = new FormData();
+      f.append('hediye', s.ad);
+      f.append('bicim', bicim);
+      s.dosyalar.forEach((d) => f.append('video', d));
+      try {
+        const r = await fetch('/api/video', { method: 'POST', body: f });
+        if (r.ok) secilenler.delete(k); else hatalar.push(s.ad);
+      } catch (e) { hatalar.push(s.ad); }
+    }
     secimiIsaretle();
     yukle();
+    if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 100 MB sınırı var).');
   }
 
   async function kisiYukle() {
