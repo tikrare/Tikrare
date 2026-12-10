@@ -381,7 +381,8 @@ function yayinaBaglanIc(kullanici, kopruMu) {
       console.log('TikTok baglanti hatasi (' + kullanici.tiktok_username + '): ' + mesaj);
       if (err && err.stack) console.log(err.stack);
       let anlasilir = mesaj;
-      if (/offline|not live|isn't live|LIVE_NOT|UserOffline/i.test(mesaj)) anlasilir = 'Bu kullanıcı şu an canlı yayında değil. Yayını aç, sonra Bağlan\'a bas. (' + mesaj + ')';
+      if (/DEVICE_BLOCKED/i.test(mesaj)) anlasilir = 'TikTok bu sunucuyu engelledi (normal). Bilgisayarındaki köprü programını (BASLAT.bat) çalıştır; pencerede BAĞLANDI yazınca burası da bağlanır.';
+      else if (/offline|not live|isn't live|LIVE_NOT|UserOffline/i.test(mesaj)) anlasilir = 'Bu kullanıcı şu an canlı yayında değil. Yayını aç, sonra Bağlan\'a bas. (' + mesaj + ')';
       else if (/not found|user_not_found|10\d\d/i.test(mesaj) && /user/i.test(mesaj)) anlasilir = 'TikTok kullanıcı adı bulunamadı, yazımı kontrol et. (' + mesaj + ')';
       else if (/403|429|blocked|sign|captcha|Zaman/i.test(mesaj)) anlasilir = 'TikTok sunucu bağlantısını engelledi veya yanıt vermedi. 30 sn sonra otomatik tekrar denenecek. (' + mesaj + ')';
       durumlar[token] = { durum: 'hata', mesaj: anlasilir };
