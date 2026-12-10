@@ -130,15 +130,16 @@ app.post('/api/tiktok-kullanici', girisGerekli, (req, res) => {
   res.json({ tamam: true });
 });
 
-app.post('/api/video', girisGerekli, yukle.single('video'), (req, res) => {
+app.post('/api/video', girisGerekli, yukle.array('video', 100), (req, res) => {
   const hediye = (req.body.hediye || '').trim().toLowerCase();
   const bicim = req.body.bicim === '43' ? '43' : '916';
-  if (!req.file || !hediye) {
-    return res.status(400).json({ hata: 'Hediye adı ve video dosyası gerekli.' });
+  const dosyalar = req.files || [];
+  if (!dosyalar.length || !hediye) {
+    return res.status(400).json({ hata: 'Hediye adı ve en az bir video dosyası gerekli.' });
   }
-  db.prepare('INSERT INTO gift_videos (user_id, gift_name, file_name, format) VALUES (?, ?, ?, ?)')
-    .run(req.session.userId, hediye, req.file.filename, bicim);
-  res.json({ tamam: true });
+  const ekle = db.prepare('INSERT INTO gift_videos (user_id, gift_name, file_name, format) VALUES (?, ?, ?, ?)');
+  dosyalar.forEach((d) => ekle.run(req.session.userId, hediye, d.filename, bicim));
+  res.json({ tamam: true, adet: dosyalar.length });
 });
 
 const TETIKLER = ['giris', 'yorum', 'hediye'];
@@ -401,6 +402,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
 
   const seriler = {};        // kişi+hediye -> { grup, son, bitti, zaman }
   const imzalar = {};
+  const sonVideo = {};
   const gorulenler = [];     // aynı olayın iki kez gelmesine karşı
   canli.on('gift', (ham) => {
     if (iptal) return;
@@ -461,9 +463,17 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     if (!yeni) return;
     izleyiciVideosu(ham, 'hediye');
     const hediyeAdi = (veri.giftName || '').toLowerCase();
-    const video = db.prepare(
-      'SELECT file_name, format FROM gift_videos WHERE user_id = ? AND gift_name = ?'
-    ).get(kullanici.id, hediyeAdi);
+    const adaylar = db.prepare(
+      'SELECT id, file_name, format FROM gift_videos WHERE user_id = ? AND gift_name = ?'
+    ).all(kullanici.id, hediyeAdi);
+    // Aynı hediye için birden çok video varsa rastgele biri seçilir, art arda aynısı gelmez
+    let video = null;
+    if (adaylar.length) {
+      const sonKey = hediyeAdi;
+      let havuz = adaylar.length > 1 ? adaylar.filter((a) => a.id !== sonVideo[sonKey]) : adaylar;
+      video = havuz[Math.floor(Math.random() * havuz.length)];
+      sonVideo[sonKey] = video.id;
+    }
     if (video) {
       io.to(token).emit('video-oynat', {
         dosya: '/uploads/' + video.file_name,
@@ -643,7 +653,7 @@ app.post('/api/gorunum', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
     'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt FROM users WHERE token = ?'

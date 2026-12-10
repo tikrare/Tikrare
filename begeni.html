@@ -145,6 +145,38 @@
   @keyframes yanip { 0% { opacity: 1; } 50% { opacity: .35; } 100% { opacity: 1; } }
   body.efekt-gokkusagi:not(.st-kizil) .halka { animation: gok 4s linear infinite; }
   @keyframes gok { from { filter: hue-rotate(0deg) saturate(1.4); } to { filter: hue-rotate(360deg) saturate(1.4); } }
+
+  /* ================= BUZLU AZERBAYCAN TASARIMI ================= */
+  .buzcerceve, .buzalt { display: none; }
+  .dekor.db { display: none; }
+  body.st-buz .dekor.dk { display: none; }
+  body.st-buz .dekor.db { display: block; width: 58%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 34%); mask-image: linear-gradient(90deg, transparent 0, #000 34%); }
+  body.st-buz .buzalt { display: inline; }
+  body.st-buz .elmas { display: none; }
+  body.st-buz .satir { --kenar: #74d6ff; --parla: rgba(80,200,255,.65); }
+  body.st-buz .r1 { --m1: #ffe27a; --m2: #b57b00; --halka: linear-gradient(145deg, #fff0a0, #d99a00); }
+  body.st-buz .r2, body.st-buz .r3 { --m1: #ffffff; --m2: #8a98ac; --halka: linear-gradient(145deg, #ffffff, #8fa0b8); }
+  body.st-buz .r3 .ktac { filter: hue-rotate(0deg); }
+  body.st-buz .kapsul { background: linear-gradient(180deg, #082a5c 0%, #031030 50%, #05224a 100%);
+    box-shadow: 0 0 calc(var(--u) * 12) rgba(70,190,255,.8), inset 0 0 calc(var(--u) * 14) rgba(70,190,255,.45);
+    animation: neonbuz 2.6s ease-in-out infinite; }
+  @keyframes neonbuz { 0%, 100% { box-shadow: 0 0 calc(var(--u) * 8) rgba(70,190,255,.6), inset 0 0 calc(var(--u) * 10) rgba(70,190,255,.3); }
+    50% { box-shadow: 0 0 calc(var(--u) * 18) rgba(110,220,255,.95), inset 0 0 calc(var(--u) * 18) rgba(70,190,255,.55); } }
+  body.st-buz .sira { border-color: #74d6ff; background: linear-gradient(180deg, #0a2f66, #031030);
+    box-shadow: 0 0 calc(var(--u) * 9) rgba(80,200,255,.85), inset 0 0 calc(var(--u) * 8) rgba(80,200,255,.4);
+    text-shadow: 0 0 calc(var(--u) * 7) rgba(140,225,255,.9), 0 calc(var(--u) * 2) calc(var(--u) * 3) #000; }
+  body.st-buz .sayi { border-top-color: rgba(130,220,255,.45); }
+  body.st-buz .kalp { filter: drop-shadow(0 0 calc(var(--u) * 5) rgba(255,60,80,.9)); }
+  body.st-buz .ktac .gem { fill: #19b9ff; stroke: #d9f5ff; }
+  body.st-buz .buzcerceve { display: block; position: absolute; left: calc(var(--u) * 40); right: 0; top: 0; bottom: 0; pointer-events: none; z-index: 1;
+    filter: drop-shadow(0 0 calc(var(--u) * 4) rgba(110,215,255,.9)); }
+  .buzcerceve .bust, .buzcerceve .balt { position: absolute; left: 0; right: 0; height: calc(var(--u) * 30); }
+  .buzcerceve .bust { top: calc(var(--u) * 10); }
+  .buzcerceve .balt { top: calc(var(--u) * 92); }
+  .buzcerceve svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .buzcerceve .balt svg { transform: scaleY(1); }
+  .bayrak { transform-origin: 50% 50%; animation: bayrak 3.4s ease-in-out infinite; }
+  @keyframes bayrak { 0%, 100% { transform: skewY(-1.8deg) translateX(0); } 50% { transform: skewY(1.8deg) translateX(-2px); } }
 </style>
 </head>
 <body>
@@ -182,7 +214,7 @@
         }
       }
     }
-    y += '<polygon points="60,112 66,120 60,128 54,120" style="fill:#e11d2e;stroke:var(--m1);stroke-width:1.6"/>';
+    y += '<polygon class="elmas" points="60,112 66,120 60,128 54,120" style="fill:#e11d2e;stroke:var(--m1);stroke-width:1.6"/>' + buzAltSvg();
     return '<svg class="defne" viewBox="0 0 120 124">' + y + '</svg>';
   }
   function ktacSvg() {
@@ -192,8 +224,8 @@
       '<path d="M8 58 L13 22 L32 40 L50 10 L68 40 L87 22 L92 58 Z" fill="url(#' + id + ')" stroke="rgba(0,0,0,.45)" stroke-width="1.6" stroke-linejoin="round"/>' +
       '<rect x="7" y="55" width="86" height="11" rx="3.5" fill="url(#' + id + ')" stroke="rgba(0,0,0,.45)" stroke-width="1.4"/>' +
       '<circle cx="13" cy="19" r="4.4" fill="#fff" stroke="rgba(0,0,0,.4)"/><circle cx="50" cy="7" r="4.8" fill="#fff" stroke="rgba(0,0,0,.4)"/><circle cx="87" cy="19" r="4.4" fill="#fff" stroke="rgba(0,0,0,.4)"/>' +
-      '<polygon points="50,29 59,43 50,57 41,43" fill="#e11d2e" stroke="#ffd0d4" stroke-width="1.4"/>' +
-      '<circle cx="24" cy="60.5" r="2.6" fill="#e11d2e"/><circle cx="76" cy="60.5" r="2.6" fill="#e11d2e"/></svg>';
+      '<polygon class="gem" points="50,29 59,43 50,57 41,43" fill="#e11d2e" stroke="#ffd0d4" stroke-width="1.4"/>' +
+      '<circle class="gem" cx="24" cy="60.5" r="2.6" fill="#e11d2e"/><circle class="gem" cx="76" cy="60.5" r="2.6" fill="#e11d2e"/></svg>';
   }
   function dekorSvg(i) {
     if (i === 1) { // duman
@@ -224,11 +256,74 @@
   function stilUygula(g) {
     g = g || {};
     const b = document.body;
-    b.classList.toggle('st-kizil', g.stil === 'kizil');
+    b.classList.toggle('st-kizil', g.stil === 'kizil' || g.stil === 'buz');
+    b.classList.toggle('st-buz', g.stil === 'buz');
     [...b.classList].filter((c) => /^(renk|sekil|efekt)-/.test(c)).forEach((c) => b.classList.remove(c));
     if (g.renk && g.renk !== 'karisik') b.classList.add('renk-' + g.renk);
     if (g.sekil && g.sekil !== 'daire') b.classList.add('sekil-' + g.sekil);
     if (g.efekt && g.efekt !== 'nefes') b.classList.add('efekt-' + g.efekt);
+  }
+
+
+  // ===== Buzlu Azerbaycan tasarımı =====
+  function yildiz8(cx, cy, R, r) {
+    let pt = [];
+    for (let k = 0; k < 16; k++) {
+      const a = Math.PI / 8 * k - Math.PI / 2, rr = k % 2 === 0 ? R : r;
+      pt.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1));
+    }
+    return pt.join(' ');
+  }
+  function dalga(x, faz) { return 3.2 * Math.sin(x / 200 * Math.PI * 2.4 + faz); }
+  function seritPoly(y1, y2, renk, faz) {
+    const ust = [], alt = [];
+    for (let x = 0; x <= 200; x += 10) { ust.push(x + ',' + (y1 + dalga(x, faz)).toFixed(1)); }
+    for (let x = 200; x >= 0; x -= 10) { alt.push(x + ',' + (y2 + dalga(x, faz)).toFixed(1)); }
+    return '<polygon points="' + ust.concat(alt).join(' ') + '" fill="' + renk + '"/>';
+  }
+  function buzDekorSvg() {
+    const faz = 0.6;
+    let k = '<g class="bayrak">' + seritPoly(8, 31, '#00b5e2', faz) + seritPoly(31, 54, '#ef3340', faz) + seritPoly(54, 77, '#509e2f', faz) +
+      '<g transform="translate(0,' + dalga(80, faz).toFixed(1) + ')"><circle cx="78" cy="42.5" r="10.5" fill="#fff"/><circle cx="82" cy="42.5" r="8.8" fill="#ef3340"/>' +
+      '<polygon points="' + yildiz8(97, 42.5, 6.4, 3) + '" fill="#fff"/></g>' +
+      '<rect x="0" y="0" width="200" height="84" fill="url(#bparla)" opacity=".14"/></g>';
+    // şehir silüeti (alev kuleleri benzeri)
+    const kule = (x, h, w) => '<path d="M' + x + ',84 C' + x + ',' + (84 - h * 0.55) + ' ' + (x + w * 0.35) + ',' + (84 - h * 0.85) + ' ' + (x + w / 2) + ',' + (84 - h) +
+      ' C' + (x + w * 0.65) + ',' + (84 - h * 0.85) + ' ' + (x + w) + ',' + (84 - h * 0.55) + ' ' + (x + w) + ',84 Z" fill="url(#bkule)" stroke="rgba(160,220,255,.55)" stroke-width=".6"/>';
+    let sil = kule(112, 62, 17) + kule(132, 40, 12) + kule(148, 56, 15) +
+      '<rect x="90" y="48" width="16" height="36" rx="2" fill="#7a5a22" stroke="rgba(255,220,150,.5)" stroke-width=".5"/><ellipse cx="98" cy="48" rx="8" ry="2.6" fill="#a67c34"/>' +
+      '<rect x="0" y="78" width="200" height="6" fill="#050b1a" opacity=".9"/>';
+    let isik = '';
+    [[118, 60], [122, 52], [140, 62], [154, 58], [157, 48], [96, 62], [102, 70], [170, 74], [182, 76], [64, 76]].forEach(([x, y], n) => {
+      isik += '<circle class="kor" style="animation-delay:' + (n * 0.23).toFixed(2) + 's" cx="' + x + '" cy="' + y + '" r="1.1" fill="#ffd27a"/>';
+    });
+    return '<svg viewBox="0 0 200 84" preserveAspectRatio="xMaxYMid slice"><defs>' +
+      '<linearGradient id="bparla" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".35" stop-color="#fff"/><stop offset=".7" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>' +
+      '<linearGradient id="bkule" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb8ff"/><stop offset=".5" stop-color="#7a4cff"/><stop offset="1" stop-color="#e0405a"/></linearGradient></defs>' +
+      k + sil + isik + '</svg>';
+  }
+  function buzCerceveSvg() {
+    const yap = (alt) => {
+      let g = '', x = 0, n = 0;
+      let d = 'M0,0';
+      while (x < 400) {
+        const w = 9 + (n * 7) % 9, h = 6 + ((n * 13) % 16) + (alt ? 2 : 0);
+        g += '<polygon points="' + x + ',9 ' + (x + w) + ',9 ' + (x + w / 2) + ',' + (9 + h) + '" fill="url(#bbuz)" stroke="rgba(190,235,255,.8)" stroke-width=".4"/>';
+        x += w - 1; n++;
+      }
+      let kar = 'M0,10 ';
+      for (let t = 0; t <= 400; t += 20) kar += 'Q' + (t + 10) + ',' + (alt ? 3 : 0) + ' ' + (t + 20) + ',9 ';
+      kar += 'L400,12 L0,12 Z';
+      return '<svg viewBox="0 0 400 34" preserveAspectRatio="none"><defs><linearGradient id="bbuz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7fd4ff"/></linearGradient></defs>' +
+        g + '<path d="' + kar + '" fill="#eaf8ff" stroke="#9fe0ff" stroke-width=".8"/></svg>';
+    };
+    return '<div class="bust">' + yap(false) + '</div><div class="balt">' + yap(true) + '</div>';
+  }
+  function buzAltSvg() {
+    const seritKucuk = (x, ters) => '<g transform="translate(' + x + ',100) skewY(' + (ters ? 12 : -12) + ')"><rect width="24" height="4.4" fill="#00b5e2"/><rect y="4.4" width="24" height="4.4" fill="#ef3340"/><rect y="8.8" width="24" height="4.4" fill="#509e2f"/></g>';
+    return '<g class="buzalt">' + seritKucuk(22, false) + seritKucuk(74, true) +
+      '<circle cx="60" cy="110" r="12.5" fill="#ef3340" stroke="var(--m1)" stroke-width="2.4"/><circle cx="58" cy="110" r="7" fill="#fff"/><circle cx="60.6" cy="110" r="5.8" fill="#ef3340"/>' +
+      '<polygon points="' + yildiz8(66, 110, 3.6, 1.7) + '" fill="#fff"/></g>';
   }
 
   function noktali(n) {
@@ -247,7 +342,8 @@
     s.className = 'satir r' + (i + 1) + (k ? '' : ' bos');
     if (k) {
       s.innerHTML =
-        '<div class="kapsul"><div class="dekor">' + dekorSvg(i) + '</div></div>' +
+        '<div class="kapsul"><div class="dekor dk">' + dekorSvg(i) + '</div><div class="dekor db">' + buzDekorSvg() + '</div></div>' +
+        '<div class="buzcerceve">' + buzCerceveSvg() + '</div>' +
         '<div class="sira">' + (i + 1) + '.</div>' +
         '<div class="avatar">' + defneSvg() + (i < 3 ? TAC : '') + (i < 3 ? ktacSvg() : '') + '<div class="halka"><img alt=""></div><div class="isik"></div>' +
         '<i class="parilti" style="left:-4%;top:58%;animation-delay:-.4s"></i>' +
