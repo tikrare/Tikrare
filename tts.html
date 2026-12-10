@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<title>TTS sohbet</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+  #yazi { position: fixed; left: 16px; right: 16px; bottom: 16px; display: none; padding: 12px 18px; border-radius: 16px;
+    background: rgba(8,12,30,.82); border: 2px solid #5cc8ff; color: #fff; font-size: 28px; font-weight: 700;
+    box-shadow: 0 0 18px rgba(80,190,255,.7); }
+  #yazi b { color: #ffd45a; margin-right: 10px; }
+  #ac { position: fixed; top: 10px; left: 10px; display: none; padding: 10px 16px; border: 0; border-radius: 12px;
+    background: #ffd45a; color: #222; font-size: 16px; font-weight: 800; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="yazi"></div>
+<button id="ac">🔊 Sesi aç (bir kere tıkla)</button>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const token = location.pathname.split('/').pop();
+  const QS = new URLSearchParams(location.search);
+  const YAZI = QS.get('yazi') === '1';
+  const kuyruk = [];
+  let caliyor = false;
+  let sesler = [];
+
+  function sesleriAl() { sesler = (window.speechSynthesis && speechSynthesis.getVoices()) || []; }
+  if (window.speechSynthesis) { sesleriAl(); speechSynthesis.onvoiceschanged = sesleriAl; }
+
+  // Tarayıcı sesi seç: önce Azerbaycanca, yoksa Türkçe (çok yakın), erkek/kadın ismine göre
+  function sesSec(cins) {
+    const kadinIsim = /emel|female|kad[ıi]n|banu|aria|zira|jenny|ayşe|ayse|zeynep|elif|filiz/i;
+    const erkekIsim = /tolga|male|erkek|babek|babək|ahmet|mehmet|david|guy|mark/i;
+    const uygun = (v) => cins === 'kadin' ? (kadinIsim.test(v.name) && !/\bmale\b/i.test(v.name)) : (erkekIsim.test(v.name) && !/female/i.test(v.name));
+    for (const dil of ['az', 'tr']) {
+      const l = sesler.filter((v) => (v.lang || '').toLowerCase().startsWith(dil));
+      const m = l.find(uygun);
+      if (m) return m;
+      if (l.length && dil === 'az') return l[0];
+    }
+    const t = sesler.filter((v) => (v.lang || '').toLowerCase().startsWith('tr'));
+    return t[0] || null;
+  }
+
+  function tarayiciOku(o) {
+    return new Promise((bitti) => {
+      if (!window.speechSynthesis) return bitti();
+      const u = new SpeechSynthesisUtterance(o.metin);
+      const v = sesSec(o.ses);
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'az-AZ'; }
+      u.rate = o.hiz || 1;
+      u.pitch = o.ses === 'kadin' ? 1.08 : 0.92;
+      u.onend = u.onerror = () => bitti();
+      speechSynthesis.speak(u);
+    });
+  }
+
+  function sunucuOku(o) {
+    return new Promise((bitti, hata) => {
+      const a = new Audio('/api/tts?token=' + encodeURIComponent(token) + '&ses=' + o.ses + '&m=' + encodeURIComponent(o.metin) + '&_=' + Date.now());
+      a.playbackRate = o.hiz || 1;
+      a.onended = () => bitti();
+      a.onerror = () => hata(new Error('ses alınamadı'));
+      const p = a.play();
+      if (p && p.catch) p.catch((e) => {
+        if (e && e.name === 'NotAllowedError') document.getElementById('ac').style.display = 'block';
+        hata(e);
+      });
+    });
+  }
+
+  async function sirayla() {
+    if (caliyor) return;
+    caliyor = true;
+    while (kuyruk.length) {
+      const o = kuyruk.shift();
+      const y = document.getElementById('yazi');
+      if (YAZI) { y.innerHTML = '<b></b><span></span>'; y.firstChild.textContent = o.ad + ':'; y.lastChild.textContent = o.metin; y.style.display = 'block'; }
+      try { await sunucuOku(o); } catch (e) { await tarayiciOku(o); }
+      if (YAZI) y.style.display = 'none';
+    }
+    caliyor = false;
+  }
+
+  document.getElementById('ac').onclick = () => {
+    document.getElementById('ac').style.display = 'none';
+    const a = new Audio(); a.play().catch(() => {});
+    if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  };
+
+  const soket = io();
+  soket.emit('katil', token);
+  soket.on('tts', (o) => { if (kuyruk.length < 8) { kuyruk.push(o); sirayla(); } });
+</script>
+</body>
+</html>

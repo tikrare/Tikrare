@@ -2,8 +2,12 @@
   "name": "hediye-video",
   "version": "1.0.0",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^12.0.0",
@@ -12,5 +16,8 @@
     "multer": "^2.0.0",
     "socket.io": "^4.7.5",
     "tiktok-live-connector": "^2.5.0"
+  },
+  "optionalDependencies": {
+    "msedge-tts": "*"
   }
 }

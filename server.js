@@ -26,7 +26,15 @@ CREATE TABLE IF NOT EXISTS izleyici_videolar (
 );
 `);
 
-for (const [c, v] of [['begeni_renk', 'karisik'], ['begeni_sekil', 'daire'], ['begeni_efekt', 'nefes']]) {
+db.exec(`CREATE TABLE IF NOT EXISTS tts_kisi (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  izleyici TEXT NOT NULL,
+  ses TEXT NOT NULL DEFAULT 'erkek',
+  UNIQUE(user_id, izleyici)
+);`);
+
+for (const [c, v] of [['tts_ses', 'erkek'], ['tts_kosul', 'abone'], ['tts_hiz', '1'], ['begeni_renk', 'karisik'], ['begeni_sekil', 'daire'], ['begeni_efekt', 'nefes']]) {
   try { db.exec("ALTER TABLE users ADD COLUMN " + c + " TEXT NOT NULL DEFAULT '" + v + "'"); } catch (e) { /* sütun zaten var */ }
 }
 try { db.exec("ALTER TABLE users ADD COLUMN begeni_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
@@ -119,7 +127,8 @@ app.get('/api/ben', girisGerekli, (req, res) => {
       video916: kok + '/v/916/' + k.token,
       video43: kok + '/v/43/' + k.token,
       jeton: kok + '/siralama/jeton/' + k.token,
-      begeni: kok + '/siralama/begeni/' + k.token
+      begeni: kok + '/siralama/begeni/' + k.token,
+      tts: kok + '/tts/' + k.token
     }
   });
 });
@@ -506,7 +515,12 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     });
   }
   canli.on('member', (ham) => { if (!iptal) izleyiciVideosu(ham, 'giris'); });
-  canli.on('chat', (ham) => { if (!iptal) izleyiciVideosu(ham, 'yorum'); });
+  canli.on('chat', (ham) => {
+    if (iptal) return;
+    kaydet(token, 'chat', ham);
+    try { ttsYorum(ham, kullanici, token); } catch (e) { console.log('tts hatasi', e.message); }
+    izleyiciVideosu(ham, 'yorum');
+  });
 
   canli.on('like', (ham) => {
     if (iptal) return;
@@ -653,6 +667,116 @@ app.post('/api/gorunum', girisGerekli, (req, res) => {
   res.json({ tamam: true });
 });
 
+// ---------- TTS sohbet (Azerbaycanca erkek / kız sesi) ----------
+let MsEdgeTTS = null, TTS_FORMAT = null;
+try { const m = require('msedge-tts'); MsEdgeTTS = m.MsEdgeTTS; TTS_FORMAT = m.OUTPUT_FORMAT; } catch (e) { console.log('msedge-tts yok, tarayıcı sesi kullanılacak'); }
+
+function ozelUyeMi(ham) {
+  const u = (ham && ham.user) || {};
+  if (ham.isSubscriber || ham.isSuperFan || ham.isModerator || u.isSubscriber || u.isSuperFan || u.isModerator) return true;
+  let b = '';
+  try { b = JSON.stringify([ham.userBadges, ham.badges, u.badges, u.userBadges, u.badgeList, u.badge]).toLowerCase(); } catch (e) { /* yoksay */ }
+  return /subscri|super|fan|abone|moderator|moderat|mod_/.test(b);
+}
+
+function ttsYorum(ham, kullanici, token) {
+  const ham0 = ham || {};
+  let metin = String(ilkDolu(ham0.comment, ham0.text, ham0.content, ham0.message, '')).trim();
+  if (metin.charAt(0) !== '.') return;
+  metin = metin.replace(/^\.+\s*/, '');
+  const g = db.prepare('SELECT tts_ses, tts_kosul, tts_hiz, tiktok_username FROM users WHERE id = ?').get(kullanici.id) || {};
+  const v = duzlestir(ham0);
+  const sahip = g.tiktok_username && v.uniqueId.toLowerCase() === String(g.tiktok_username).replace(/[@\s]/g, '').toLowerCase();
+  const temiz = (x) => String(x || '').replace(/[@\s]/g, '').toLowerCase();
+  const kisi = db.prepare('SELECT ses FROM tts_kisi WHERE user_id = ? AND izleyici IN (?, ?)').get(kullanici.id, temiz(v.uniqueId), temiz(v.nickname));
+  if (!(sahip || kisi || g.tts_kosul === 'herkes' || ozelUyeMi(ham0))) return;
+  let ses = kisi ? (kisi.ses === 'kadin' ? 'kadin' : 'erkek') : (g.tts_ses === 'kadin' ? 'kadin' : 'erkek');
+  const m = metin.match(/^([ekEK])\s+(.+)$/);
+  if (m) { ses = m[1].toLowerCase() === 'k' ? 'kadin' : 'erkek'; metin = m[2]; }
+  metin = metin.trim().slice(0, 220);
+  if (!metin) return;
+  io.to(token).emit('tts', { ad: v.nickname, metin, ses, hiz: Number(g.tts_hiz) || 1 });
+}
+
+async function edgeSes(ses, metin) {
+  if (!MsEdgeTTS) throw new Error('ses motoru yok');
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(ses === 'kadin' ? 'az-AZ-BanuNeural' : 'az-AZ-BabekNeural', TTS_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const r = tts.toStream(metin);
+  const akis = r && r.audioStream ? r.audioStream : r;
+  return await new Promise((ok, hata) => {
+    const parca = [];
+    const zaman = setTimeout(() => hata(new Error('zaman aşımı')), 15000);
+    akis.on('data', (d) => parca.push(d));
+    akis.on('end', () => { clearTimeout(zaman); ok(Buffer.concat(parca)); });
+    akis.on('error', (e) => { clearTimeout(zaman); hata(e); });
+    akis.on('close', () => { clearTimeout(zaman); if (parca.length) ok(Buffer.concat(parca)); });
+  });
+}
+
+const ttsSon = {};
+const ttsOnbellek = new Map();
+app.get('/api/tts', async (req, res) => {
+  const token = String(req.query.token || '');
+  const k = db.prepare('SELECT id, engelli FROM users WHERE token = ?').get(token);
+  if (!k || k.engelli) return res.status(403).end();
+  const metin = String(req.query.m || '').trim().slice(0, 220);
+  const ses = req.query.ses === 'kadin' ? 'kadin' : 'erkek';
+  if (!metin) return res.status(400).end();
+  const anahtar = ses + '|' + metin;
+  try {
+    let ses_ = ttsOnbellek.get(anahtar);
+    if (!ses_) {
+      if (Date.now() - (ttsSon[token] || 0) < 400) return res.status(429).end();
+      ttsSon[token] = Date.now();
+      ses_ = await edgeSes(ses, metin);
+      if (!ses_.length) throw new Error('boş ses');
+      ttsOnbellek.set(anahtar, ses_);
+      if (ttsOnbellek.size > 60) ttsOnbellek.delete(ttsOnbellek.keys().next().value);
+    }
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Cache-Control', 'no-store');
+    res.send(ses_);
+  } catch (e) {
+    console.log('tts ses uretilemedi:', e.message);
+    res.status(503).end();
+  }
+});
+
+app.get('/api/tts-ayar', girisGerekli, (req, res) => {
+  const g = db.prepare('SELECT tts_ses AS ses, tts_kosul AS kosul, tts_hiz AS hiz FROM users WHERE id = ?').get(req.session.userId);
+  res.json({ ses: g.ses, kosul: g.kosul, hiz: Number(g.hiz) || 1, motor: !!MsEdgeTTS });
+});
+app.post('/api/tts-ayar', girisGerekli, (req, res) => {
+  const ses = req.body.ses === 'kadin' ? 'kadin' : 'erkek';
+  const kosul = req.body.kosul === 'herkes' ? 'herkes' : 'abone';
+  let hiz = Number(req.body.hiz) || 1;
+  hiz = Math.min(1.5, Math.max(0.7, hiz));
+  db.prepare('UPDATE users SET tts_ses = ?, tts_kosul = ?, tts_hiz = ? WHERE id = ?').run(ses, kosul, String(hiz), req.session.userId);
+  res.json({ tamam: true });
+});
+app.get('/api/tts-kisiler', girisGerekli, (req, res) => {
+  res.json(db.prepare('SELECT id, izleyici, ses FROM tts_kisi WHERE user_id = ? ORDER BY id DESC').all(req.session.userId));
+});
+app.post('/api/tts-kisiler', girisGerekli, (req, res) => {
+  const ad = String(req.body.izleyici || '').replace(/[@\s]/g, '').toLowerCase().slice(0, 60);
+  if (!ad) return res.status(400).json({ hata: 'İsim yaz.' });
+  const ses = req.body.ses === 'kadin' ? 'kadin' : 'erkek';
+  db.prepare('INSERT INTO tts_kisi (user_id, izleyici, ses) VALUES (?, ?, ?) ON CONFLICT(user_id, izleyici) DO UPDATE SET ses = excluded.ses').run(req.session.userId, ad, ses);
+  res.json({ tamam: true });
+});
+app.delete('/api/tts-kisiler/:id', girisGerekli, (req, res) => {
+  db.prepare('DELETE FROM tts_kisi WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.session.userId);
+  res.json({ tamam: true });
+});
+app.post('/api/tts-dene', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token, tts_hiz FROM users WHERE id = ?').get(req.session.userId);
+  const ses = req.body.ses === 'kadin' ? 'kadin' : 'erkek';
+  const metin = ses === 'kadin' ? 'Salam, mən Banu. Yayına xoş gəldiniz!' : 'Salam, mən Babək. Yayına xoş gəldiniz!';
+  io.to(k.token).emit('tts', { ad: 'Test', metin, ses, hiz: Number(k.tts_hiz) || 1 });
+  res.json({ tamam: true });
+});
+
 // ---------- Beğeni sırası tasarımı ----------
 const BEGENI_STILLER = ['klasik', 'kizil', 'buz'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
@@ -748,6 +872,7 @@ app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
+app.get('/tts/:token', sayfa('tts.html'));
 app.use('/uploads', express.static(UPLOAD_DIR));
 app.get('/panel.html', sayfa('panel.html'));
 

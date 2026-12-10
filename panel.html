@@ -100,6 +100,7 @@
     <div class="link"><span>Video 4:3</span><input id="l43" readonly><button onclick="kopyala('l43')">Kopyala</button></div>
     <div class="link"><span>Jeton sırası</span><input id="ljeton" readonly><button onclick="kopyala('ljeton')">Kopyala</button></div>
     <div class="link"><span>Beğeni sırası</span><input id="lbegeni" readonly><button onclick="kopyala('lbegeni')">Kopyala</button></div>
+    <div class="link"><span>TTS sohbet</span><input id="ltts" readonly><button onclick="kopyala('ltts')">Kopyala</button></div>
     <button class="sil" onclick="sifirla()">Sayaçları sıfırla</button>
     <a href="/api/olaylar" target="_blank" style="color:#9bd;margin-left:14px">Son olayları göster (kontrol)</a>
   </div>
@@ -141,6 +142,33 @@
       </select>
     </label>
     <button onclick="gorunumKaydet()">Uygula</button>
+  </div>
+
+  <div class="kart" style="--r:#5cc8ff">
+    <h3>6. TTS sohbet (Azerbaycanca sesli okuma)</h3>
+    <div style="font-size:13px;color:#bbb;margin-bottom:6px">Abone, süper fan veya moderatör olan izleyici yorumu <b>nokta</b> ile başlatırsa okunur:<br>
+      <b>. metin</b> → seçili varsayılan ses &nbsp;|&nbsp; <b>.e metin</b> → erkek sesi &nbsp;|&nbsp; <b>.k metin</b> → kız sesi.<br>
+      "TTS sohbet" bağlantısını Live Studio'ya Link kaynağı olarak ekle.</div>
+    <label>Varsayılan ses
+      <select id="ttsSes"><option value="erkek">Olgun erkek</option><option value="kadin">Olgun kız</option></select>
+    </label>
+    <label>Kim yazabilir
+      <select id="ttsKosul"><option value="abone">Abone, süper fan ve moderatörler</option><option value="herkes">Herkes (sadece deneme için)</option></select>
+    </label>
+    <label>Hız
+      <select id="ttsHiz"><option value="0.9">Yavaş</option><option value="1">Normal</option><option value="1.15">Hızlı</option></select>
+    </label>
+    <button onclick="ttsKaydet()">Kaydet</button>
+    <button onclick="ttsDene('erkek')">Erkek sesini dene</button>
+    <button onclick="ttsDene('kadin')">Kız sesini dene</button>
+    <div id="ttsBilgi" style="font-size:12px;color:#ffd45a;margin-top:6px"></div>
+    <div style="margin-top:14px;font-size:13px;color:#bbb"><b>Kişiye özel ses</b> — TikTok kullanıcı adını (veya görünen adını) yaz, erkek mi kız mı seç. Listedeki kişi abone olmasa bile nokta ile yazınca okunur.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+      <input id="kisiAd" placeholder="Kullanıcı adı (örn. ahmet123)" style="flex:1;min-width:160px">
+      <select id="kisiSes"><option value="erkek">Erkek sesi</option><option value="kadin">Kız sesi</option></select>
+      <button onclick="kisiEkle()">Ekle</button>
+    </div>
+    <div id="kisiListe" style="margin-top:8px;font-size:14px"></div>
   </div>
 
   <div class="kart" style="--r:#ff3b4a">
@@ -197,6 +225,8 @@
     document.getElementById('l43').value = b.linkler.video43;
     document.getElementById('ljeton').value = b.linkler.jeton;
     document.getElementById('lbegeni').value = b.linkler.begeni;
+    document.getElementById('ltts').value = b.linkler.tts || '';
+    ttsAyarYukle(); ttsKisiYukle();
 
     const tablo = document.getElementById('tablo');
     tablo.innerHTML = '';
@@ -454,6 +484,50 @@
         efekt: document.getElementById('gefekt').value
       })
     });
+  }
+
+  async function ttsAyarYukle() {
+    try {
+      const a = await (await fetch('/api/tts-ayar')).json();
+      document.getElementById('ttsSes').value = a.ses;
+      document.getElementById('ttsKosul').value = a.kosul;
+      document.getElementById('ttsHiz').value = String(a.hiz);
+      document.getElementById('ttsBilgi').textContent = a.motor ? '' : 'Not: Sunucuda ses motoru yok, sesler tarayıcının/Windows’un seslerinden okunacak.';
+    } catch (e) {}
+  }
+  async function ttsKisiYukle() {
+    try {
+      const l = await (await fetch('/api/tts-kisiler')).json();
+      const el = document.getElementById('kisiListe');
+      el.innerHTML = '';
+      l.forEach(k => {
+        const d = document.createElement('div');
+        d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #333';
+        const t = document.createElement('span');
+        t.textContent = '@' + k.izleyici + ' → ' + (k.ses === 'kadin' ? 'Kız sesi' : 'Erkek sesi');
+        const b = document.createElement('button');
+        b.textContent = 'Sil';
+        b.onclick = async () => { await fetch('/api/tts-kisiler/' + k.id, { method: 'DELETE' }); ttsKisiYukle(); };
+        d.appendChild(t); d.appendChild(b); el.appendChild(d);
+      });
+    } catch (e) {}
+  }
+  async function kisiEkle() {
+    const ad = document.getElementById('kisiAd').value.trim();
+    if (!ad) return;
+    await fetch('/api/tts-kisiler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ izleyici: ad, ses: document.getElementById('kisiSes').value }) });
+    document.getElementById('kisiAd').value = '';
+    ttsKisiYukle();
+  }
+  async function ttsKaydet() {
+    await fetch('/api/tts-ayar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ses: document.getElementById('ttsSes').value, kosul: document.getElementById('ttsKosul').value, hiz: document.getElementById('ttsHiz').value }) });
+    document.getElementById('ttsBilgi').textContent = 'Kaydedildi.';
+  }
+  async function ttsDene(ses) {
+    await ttsKaydet();
+    await fetch('/api/tts-dene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ses }) });
+    document.getElementById('ttsBilgi').textContent = 'Deneme gönderildi: TTS sohbet sayfası açıksa (Live Studio ya da tarayıcı sekmesi) ses duyulur.';
   }
 
   async function begeniGorunumKaydet() {
