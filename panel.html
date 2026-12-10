@@ -107,6 +107,7 @@
     <div class="link"><span>Video 4:3</span><input id="l43" readonly><button onclick="kopyala('l43')">Kopyala</button></div>
     <div class="link"><span>Jeton sırası</span><input id="ljeton" readonly><button onclick="kopyala('ljeton')">Kopyala</button></div>
     <div class="link"><span>Beğeni sırası</span><input id="lbegeni" readonly><button onclick="kopyala('lbegeni')">Kopyala</button></div>
+    <div class="link"><span>En büyük hediye</span><input id="lenbuyuk" readonly><button onclick="kopyala('lenbuyuk')">Kopyala</button><button onclick="enBuyukSifirla()">Sıfırla</button></div>
     <div class="link"><span>TTS sohbet</span><input id="ltts" readonly><button onclick="kopyala('ltts')">Kopyala</button></div>
     <button class="sil" onclick="sifirla()">Sayaçları sıfırla</button>
     <a href="/api/olaylar" target="_blank" style="color:#9bd;margin-left:14px">Son olayları göster (kontrol)</a>
@@ -232,6 +233,7 @@
     document.getElementById('l43').value = b.linkler.video43;
     document.getElementById('ljeton').value = b.linkler.jeton;
     document.getElementById('lbegeni').value = b.linkler.begeni;
+    document.getElementById('lenbuyuk').value = b.linkler.enbuyuk || '';
     document.getElementById('ltts').value = b.linkler.tts || '';
     (function () {
       const a = b.abonelik || {}, el = document.getElementById('abone');
@@ -513,6 +515,11 @@
         efekt: document.getElementById('gefekt').value
       })
     });
+  }
+
+  async function enBuyukSifirla() {
+    if (!confirm('En büyük hediye sıfırlansın mı?')) return;
+    await fetch('/api/enbuyuk-sifirla', { method: 'POST' });
   }
 
   async function ttsAyarYukle() {

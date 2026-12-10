@@ -296,8 +296,8 @@
   const token = location.pathname.split('/').pop();
   const DEMO = location.search.indexOf('demo') !== -1;
   const QS = new URLSearchParams(location.search);
-  // Jeton sayısı varsayılan olarak gizli; göstermek için bağlantının sonuna ?sayi=1 ekle
-  if (QS.get('sayi') !== '1') {
+  // Jeton sayısı varsayılan olarak görünür; gizlemek için bağlantının sonuna ?sayi=0 ekle
+  if (QS.get('sayi') === '0') {
     const st = document.createElement('style');
     st.textContent = '.jeton, .a-jeton, .c-ic { display: none !important; }';
     document.head.appendChild(st);

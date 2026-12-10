@@ -149,6 +149,7 @@ app.get('/api/ben', girisGerekli, (req, res) => {
       video43: kok + '/v/43/' + k.token,
       jeton: kok + '/siralama/jeton/' + k.token,
       begeni: kok + '/siralama/begeni/' + k.token,
+      enbuyuk: kok + '/siralama/enbuyuk/' + k.token,
       tts: kok + '/tts/' + k.token
     }
   });
@@ -204,6 +205,38 @@ app.delete('/api/video/:id', girisGerekli, (req, res) => {
   res.json({ tamam: true });
 });
 
+// ---------- En büyük tek hediye (yayın boyunca kalır) ----------
+const enBuyukler = {}; // token -> { kimlik, ad, resim, hediye, hediyeResim, deger }
+function enBuyukGuncelle(token, veri, deger, hediyeResim) {
+  if (!(deger > 0)) return;
+  const mevcut = enBuyukler[token];
+  // Yalnızca daha büyük tek hediye yer değiştirir; eşit değerde ilk atan kalır
+  if (mevcut && deger <= mevcut.deger) return;
+  enBuyukler[token] = {
+    kimlik: veri.kimlik, ad: veri.nickname, resim: veri.profilePictureUrl || '',
+    hediye: veri.giftName || '', hediyeResim: hediyeResim || '', deger
+  };
+  io.to(token).emit('en-buyuk', enBuyukler[token]);
+}
+
+// Yayın bitince tüm sayaçları sıfırla (jeton, beğeni, en büyük hediye)
+function yayinSifirla(token) {
+  const bos = !sayaclar[token] || (!Object.keys(sayaclar[token].jeton).length && !Object.keys(sayaclar[token].begeni).length);
+  if (bos && !enBuyukler[token]) return;
+  sayaclar[token] = { jeton: {}, begeni: {} };
+  delete enBuyukler[token];
+  io.to(token).emit('jeton-liste', []);
+  io.to(token).emit('begeni-liste', []);
+  io.to(token).emit('en-buyuk', null);
+  console.log('Yayin bitti, sayaclar sifirlandi: ' + token.slice(0, 6));
+}
+// Köprü 10 dakikadan uzun süre sessizse (program kapatıldı) yayın bitti sayılır
+setInterval(() => {
+  Object.keys(kopruSon).forEach((t) => {
+    if (Date.now() - kopruSon[t] > 10 * 60 * 1000) { yayinSifirla(t); delete kopruSon[t]; }
+  });
+}, 60 * 1000);
+
 // ---------- TikTok canlı bağlantısı ve sayaçlar ----------
 io.on('connection', (soket) => {
   soket.on('katil', (token) => {
@@ -211,6 +244,7 @@ io.on('connection', (soket) => {
     const sahip = db.prepare('SELECT is_admin, engelli, kayit_zaman, abonelik_bitis FROM users WHERE token = ?').get(token);
     if (sahip && !sahip.engelli && !aboneAktifMi(sahip)) { soket.emit('abonelik-bitti'); return; }
     soket.join(token);
+    if (enBuyukler[token]) soket.emit('en-buyuk', enBuyukler[token]);
     const s = sayaclar[token];
     if (s) {
       soket.emit('jeton-liste', enIyiler(s.jeton, 5));
@@ -443,6 +477,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
       try { canli.disconnect(); } catch (e) {}
       delete baglantilar[token];
     });
+  canli.on('streamEnd', () => { if (!iptal) yayinSifirla(token); });
   canli.on('error', (e) => console.log('TikTok olay hatasi:', e && e.message ? e.message : e));
 
   const seriler = {};        // kişi+hediye -> { grup, son, bitti, zaman }
@@ -492,6 +527,8 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     const jeton = adet * veri.diamondCount;
 
     if (jeton > 0) {
+      const bh = bilinenHediyeler[(veri.giftName || '').toLowerCase()];
+      enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, bh && bh.resim);
       db.prepare(
         'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
       ).run(kullanici.id, veri.nickname, veri.profilePictureUrl || '', veri.giftName || '', jeton);
@@ -628,7 +665,7 @@ app.post('/api/kopru', express.json({ limit: '5mb' }), (req, res) => {
   if (!c) return res.status(500).json({ hata: 'kurulamadı' });
   durumlar[token] = { durum: 'bagli', mesaj: 'Bilgisayar köprüsü üzerinden bağlı.' };
   (Array.isArray(olaylar) ? olaylar : []).forEach((o) => {
-    if (o && ['gift', 'like', 'member', 'chat'].includes(o.olay)) {
+    if (o && ['gift', 'like', 'member', 'chat', 'streamEnd'].includes(o.olay)) {
       try { c.emit(o.olay, o.veri); } catch (e) { console.log('kopru olay hatasi', e.message); }
     }
   });
@@ -652,9 +689,18 @@ app.post('/api/baglan', girisGerekli, (req, res) => {
   res.json({ tamam: true });
 });
 
+app.post('/api/enbuyuk-sifirla', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  delete enBuyukler[k.token];
+  io.to(k.token).emit('en-buyuk', null);
+  res.json({ tamam: true });
+});
+
 app.post('/api/sayac-sifirla', girisGerekli, (req, res) => {
   const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
   sayaclar[k.token] = { jeton: {}, begeni: {} };
+  delete enBuyukler[k.token];
+  io.to(k.token).emit('en-buyuk', null);
   io.to(k.token).emit('jeton-liste', []);
   io.to(k.token).emit('begeni-liste', []);
   res.json({ tamam: true });
@@ -970,6 +1016,7 @@ app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
+app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));
 app.get('/tts/:token', sayfa('tts.html'));
 app.use('/uploads', express.static(UPLOAD_DIR));
 app.get('/panel.html', sayfa('panel.html'));
