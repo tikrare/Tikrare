@@ -112,6 +112,44 @@ app.post('/api/giris', (req, res) => {
   res.json({ tamam: true });
 });
 
+// ---------- Tikrare programı (exe) için giriş ----------
+const kopruGirisDeneme = {};   // ip -> [zamanlar]
+function kopruLinkler(req, token) {
+  const kok = 'https://' + req.get('host');
+  return {
+    jeton: kok + '/siralama/jeton/' + token,
+    begeni: kok + '/siralama/begeni/' + token,
+    enbuyuk: kok + '/siralama/enbuyuk/' + token,
+    tts: kok + '/tts/' + token,
+    video916: kok + '/v/916/' + token,
+    video43: kok + '/v/43/' + token
+  };
+}
+app.post('/api/kopru-giris', (req, res) => {
+  const ip = req.ip || '';
+  const simdi = Date.now();
+  const liste = (kopruGirisDeneme[ip] = (kopruGirisDeneme[ip] || []).filter((t) => simdi - t < 10 * 60 * 1000));
+  if (liste.length >= 15) return res.status(429).json({ hata: 'Çok fazla deneme. 10 dakika sonra tekrar dene.' });
+  liste.push(simdi);
+  const { username, password, tiktok } = req.body || {};
+  const k = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || ''));
+  if (!k || !bcrypt.compareSync(String(password || ''), k.password_hash)) {
+    return res.status(401).json({ hata: 'Kullanıcı adı veya şifre yanlış.' });
+  }
+  if (k.engelli) return res.status(403).json({ hata: 'Hesabın engellendi.' });
+  const ad = String(tiktok || '').replace(/[@\s]/g, '').toLowerCase();
+  if (ad) db.prepare('UPDATE users SET tiktok_username = ? WHERE id = ?').run(ad, k.id);
+  res.json({ token: k.token, kullanici: k.username, abonelik: abonelikDurum(k), linkler: kopruLinkler(req, k.token) });
+});
+app.post('/api/kopru-bilgi', (req, res) => {
+  const { token, tiktok } = req.body || {};
+  const k = typeof token === 'string' ? db.prepare('SELECT * FROM users WHERE token = ?').get(token) : null;
+  if (!k || k.engelli) return res.status(403).json({ hata: 'geçersiz' });
+  const ad = String(tiktok || '').replace(/[@\s]/g, '').toLowerCase();
+  if (ad) db.prepare('UPDATE users SET tiktok_username = ? WHERE id = ?').run(ad, k.id);
+  res.json({ kullanici: k.username, abonelik: abonelikDurum(k), linkler: kopruLinkler(req, k.token) });
+});
+
 app.post('/api/cikis', (req, res) => {
   req.session.destroy(() => res.json({ tamam: true }));
 });
@@ -400,8 +438,19 @@ function kaydet(token, tip, ham) {
   try {
     const l = (sonOlaylar[token] = sonOlaylar[token] || []);
     l.push({ tip, zaman: new Date().toISOString(), veri: sade(ham, 0) });
-    if (l.length > 12) l.shift();
+    if (l.length > 40) l.shift();
   } catch (e) { /* kayıt tutulamazsa sayımı bozma */ }
+}
+
+// Hediye sayımı kontrolü: son kararları /api/olaylar sayfasında gösterir
+function tani(token, tip, veri, grup, adet, yeni) {
+  try {
+    const l = (sonOlaylar[token] = sonOlaylar[token] || []);
+    l.push({ tip: 'hesap-' + tip, zaman: new Date().toISOString(), kim: veri.nickname, hediye: veri.giftName,
+      jetonBirim: veri.diamondCount, tekrar: veri.repeatCount, bitis: veri.repeatEnd, tur: veri.giftType, grup: grup.slice(-8),
+      sayilanAdet: adet, yeniSeri: yeni });
+    if (l.length > 40) l.shift();
+  } catch (e) { /* kontrol kaydı sayımı bozmasın */ }
 }
 
 function ilkDolu() {
@@ -544,9 +593,10 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     let yeni = false;
     // Seri bitiş olayı (repeatEnd) çoğu zaman ilk olaydan 3-5 saniye sonra gelir ve aynı sayıyı taşır.
     // Bu, YENİ bir hediye değil, aynı serinin kapanışıdır; tekrar sayılmamalı.
-    const ayniGrup = !grup || !d || !d.grup || d.grup === grup;
-    if (d && !d.bitti && bitti && ayniGrup && veri.repeatCount <= d.son && simdi - d.zaman < 60000) {
+    // Açık bir seri varken gelen bitiş olayı, grup numarası farklı görünse bile o serinin kapanışıdır
+    if (d && !d.bitti && bitti && veri.repeatCount <= d.son && simdi - d.zaman < 60000) {
       d.bitti = true; d.zaman = simdi;
+      tani(token, 'kapanis', veri, grup, 0, false);
       return;
     }
     if (!d || d.bitti || (grup && d.grup !== grup) || (!bitti && simdi - d.zaman > 3000 && veri.repeatCount <= d.son)) {
@@ -559,6 +609,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     d.zaman = simdi;
     if (bitti) d.bitti = true;
     const jeton = adet * veri.diamondCount;
+    tani(token, 'sayim', veri, grup, adet, yeni);
 
     if (jeton > 0) {
       const gk2 = (veri.giftName || '').toLowerCase();
@@ -970,7 +1021,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-11-resim';
+const SURUM = '2026-12-12-sayim';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
