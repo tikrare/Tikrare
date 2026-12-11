@@ -515,7 +515,14 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     // Aynı seriyi ayır: grup numarası değiştiyse, seri bittiyse ya da 3 saniyeden uzun ara olduysa yeni hediyedir
     let d = seriler[anahtar];
     let yeni = false;
-    if (!d || d.bitti || (grup && d.grup !== grup) || (simdi - d.zaman > 3000 && veri.repeatCount <= d.son)) {
+    // Seri bitiş olayı (repeatEnd) çoğu zaman ilk olaydan 3-5 saniye sonra gelir ve aynı sayıyı taşır.
+    // Bu, YENİ bir hediye değil, aynı serinin kapanışıdır; tekrar sayılmamalı.
+    const ayniGrup = !grup || !d || !d.grup || d.grup === grup;
+    if (d && !d.bitti && bitti && ayniGrup && veri.repeatCount <= d.son && simdi - d.zaman < 60000) {
+      d.bitti = true; d.zaman = simdi;
+      return;
+    }
+    if (!d || d.bitti || (grup && d.grup !== grup) || (!bitti && simdi - d.zaman > 3000 && veri.repeatCount <= d.son)) {
       d = seriler[anahtar] = { grup, son: 0, bitti: false, zaman: simdi };
       yeni = true;
     }
@@ -929,7 +936,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-10-tanilama';
+const SURUM = '2026-12-11-sayac';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
