@@ -1,0 +1,44 @@
+name: Tikrare Kopru EXE
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'kopru.js'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Hazirla
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          Copy-Item kopru.js build/kopru.js
+          Copy-Item rr.ico build/rr.ico
+          $pj = '{"name":"tikrare-kopru","version":"1.0.0","main":"kopru.js","bin":"kopru.js","dependencies":{"tiktok-live-connector":"^2.5.0"},"pkg":{"scripts":["node_modules/tiktok-live-connector/**/*.js"],"assets":["node_modules/tiktok-live-connector/**/*"]}}'
+          Set-Content -Path build/package.json -Value $pj
+      - name: Bagimliliklari kur
+        working-directory: build
+        run: npm install
+      - name: Ilk derleme
+        working-directory: build
+        run: npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output ilk.exe
+      - name: RR simgesini isle
+        shell: pwsh
+        working-directory: build
+        run: |
+          Invoke-WebRequest -Uri https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
+          $temel = Get-ChildItem "$HOME/.pkg-cache" -Recurse -File | Where-Object { $_.Name -like 'fetched-*win-x64*' } | Select-Object -First 1
+          Write-Host "Temel dosya: $($temel.FullName)"
+          ./rcedit.exe $temel.FullName --set-icon rr.ico --set-version-string ProductName Tikrare --set-version-string FileDescription Tikrare
+          Remove-Item ilk.exe
+      - name: Son derleme
+        working-directory: build
+        run: npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output Tikrare.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tikrare
+          path: build/Tikrare.exe
