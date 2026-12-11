@@ -788,6 +788,14 @@ app.post('/api/enbuyuk-sifirla', girisGerekli, (req, res) => {
   res.json({ tamam: true });
 });
 
+app.post('/api/begeni-sifirla', girisGerekli, (req, res) => {
+  const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
+  sayaclar[k.token] = sayaclar[k.token] || { jeton: {}, begeni: {} };
+  sayaclar[k.token].begeni = {};
+  io.to(k.token).emit('begeni-liste', []);
+  res.json({ tamam: true });
+});
+
 app.post('/api/sayac-sifirla', girisGerekli, (req, res) => {
   const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
   sayaclar[k.token] = { jeton: {}, begeni: {} };
@@ -1103,7 +1111,17 @@ app.get('/admin', (req, res) => {
 
 // ---------- Sayfalar ----------
 const sayfa = (ad) => (req, res) => res.sendFile(path.join(__dirname, ad));
-app.get('/', sayfa('login.html'));
+const INDIR_ADRES = process.env.INDIR_ADRES || 'https://github.com/tikrare/Tikrare/releases/download/indir/Tikrare.exe';
+const INDIR_DUGME = '<a href="' + INDIR_ADRES + '" style="position:fixed;top:12px;right:12px;z-index:9999;' +
+  'background:linear-gradient(135deg,#7b2ff7,#00f0ff);color:#fff;font:700 15px Segoe UI,Arial,sans-serif;' +
+  'padding:10px 18px;border-radius:12px;text-decoration:none;box-shadow:0 0 14px #00f0ff88">⬇ Programı indir</a>';
+const dugmeliSayfa = (ad) => (req, res) => {
+  fs.readFile(path.join(__dirname, ad), 'utf8', (e, h) => {
+    if (e) return res.status(500).send('Sayfa bulunamadi');
+    res.type('html').send(h.replace('</body>', INDIR_DUGME + '</body>'));
+  });
+};
+app.get('/', dugmeliSayfa('login.html'));
 app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
@@ -1111,7 +1129,7 @@ app.get('/siralama/begeni/:token', sayfa('begeni.html'));
 app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));
 app.get('/tts/:token', sayfa('tts.html'));
 app.use('/uploads', express.static(UPLOAD_DIR));
-app.get('/panel.html', sayfa('panel.html'));
+app.get('/panel.html', dugmeliSayfa('panel.html'));
 app.get('/videolar', sayfa('videolar.html'));
 app.get('/videolar.html', sayfa('videolar.html'));
 
