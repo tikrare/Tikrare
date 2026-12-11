@@ -149,20 +149,17 @@
   }
   addEventListener('resize', sigdir); sigdir();
 
-  function resimKoy(kap, adres, yedek, altYazi) {
+  let arkaVar = false;
+  function resimKoy(kap, adres, yedek, hataDurumunda) {
     kap.innerHTML = '';
     const harf = () => { if (yedek) { const h = document.createElement('div'); h.className = 'harf'; h.textContent = yedek; kap.appendChild(h); } };
     if (adres) {
       const i = new Image();
       i.referrerPolicy = 'no-referrer';
-      i.onerror = () => { kap.innerHTML = ''; harf(); if (altYazi) yaziEkle(kap, altYazi); };
+      i.onerror = () => { kap.innerHTML = ''; harf(); if (hataDurumunda) hataDurumunda(); };
       i.src = adres;
       kap.appendChild(i);
-    } else harf();
-    if (altYazi) yaziEkle(kap, altYazi);
-  }
-  function yaziEkle(kap, t) {
-    const d = document.createElement('div'); d.className = 'hediyeAd'; d.textContent = t; kap.appendChild(d);
+    } else { harf(); if (hataDurumunda) hataDurumunda(); }
   }
   function adSigdir() {
     const s = document.getElementById('ad'); s.style.transform = '';
@@ -179,12 +176,13 @@
     kart.style.transition = '';
     arka = false;
     resimKoy(onYuz, v.resim, (v.ad || '?').trim().charAt(0).toUpperCase());
-    resimKoy(arkaYuz, v.hediyeResim, '🎁', v.hediye || '');
+    arkaVar = !!v.hediyeResim;
+    resimKoy(arkaYuz, v.hediyeResim, '', () => { arkaVar = false; arka = false; kart.classList.remove('cevrildi'); });
     document.getElementById('ad').textContent = v.ad || '';
     document.getElementById('sayi').textContent = Number(v.deger || 0).toLocaleString('tr-TR');
     sahne.classList.add('goster');
     adSigdir();
-    sayac = setInterval(() => { arka = !arka; kart.classList.toggle('cevrildi', arka); }, SURE);
+    sayac = setInterval(() => { if (!arkaVar) return; arka = !arka; kart.classList.toggle('cevrildi', arka); }, SURE);
   }
 
   const soket = (typeof io === 'function') ? io() : null;

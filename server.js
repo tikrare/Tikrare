@@ -292,6 +292,33 @@ function resimAdresi(g) {
     if (Array.isArray(a)) a = a.find((x) => typeof x === 'string' && x);
     if (typeof a === 'string' && a) return a.replace(/^http:\/\//, 'https://');
   }
+  return resimTara(g, 0, false);
+}
+
+// Hediye nesnesinin içinde (hangi adla saklanmış olursa olsun) resim adresini ara.
+// Kişiye ait (profil/avatar) alanlar atlanır.
+function resimTara(o, derin, icindeResim) {
+  if (!o || typeof o !== 'object' || derin > 5) return '';
+  if (Array.isArray(o)) {
+    for (const x of o) {
+      if (typeof x === 'string' && /^(https?:)?\/\//.test(x) && icindeResim) return x.replace(/^http:\/\//, 'https://');
+      const r = resimTara(x, derin + 1, icindeResim); if (r) return r;
+    }
+    return '';
+  }
+  const anahtarlar = Object.keys(o);
+  // önce resim/ikon adlı alanlar
+  anahtarlar.sort((a, b) => (/image|icon|picture|pic|img/i.test(b) ? 1 : 0) - (/image|icon|picture|pic|img/i.test(a) ? 1 : 0));
+  for (const k of anahtarlar) {
+    if (/user|profile|avatar|anchor|sender|badge|owner/i.test(k)) continue;
+    const v = o[k];
+    const resimAlani = icindeResim || /image|icon|picture|pic|img/i.test(k);
+    if (typeof v === 'string') {
+      if (/^(https?:)?\/\//.test(v) && (resimAlani || /\.(png|webp|jpe?g|gif)(\?|$)/i.test(v))) return v.replace(/^http:\/\//, 'https://');
+    } else if (v && typeof v === 'object') {
+      const r = resimTara(v, derin + 1, resimAlani); if (r) return r;
+    }
+  }
   return '';
 }
 
@@ -534,8 +561,15 @@ function yayinaBaglanIc(kullanici, kopruMu) {
     const jeton = adet * veri.diamondCount;
 
     if (jeton > 0) {
-      const bh = bilinenHediyeler[(veri.giftName || '').toLowerCase()];
-      enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, bh && bh.resim);
+      const gk2 = (veri.giftName || '').toLowerCase();
+      const bh = bilinenHediyeler[gk2];
+      const kat = hediyeListesi.find((h) => h.ad && h.ad.toLowerCase() === gk2);
+      const hres = (bh && bh.resim) || (kat && kat.resim) || resimAdresi(ham.giftDetails || ham.extendedGiftInfo || {}) || resimAdresi(ham);
+      if (!hres && !bilinenHediyeler[gk2 + '#log']) {
+        bilinenHediyeler[gk2 + '#log'] = { ad: '', resim: '', jeton: 0 };
+        console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
+      }
+      enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres);
       db.prepare(
         'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
       ).run(kullanici.id, veri.nickname, veri.profilePictureUrl || '', veri.giftName || '', jeton);
@@ -936,7 +970,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-11-sayac';
+const SURUM = '2026-12-11-resim';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;

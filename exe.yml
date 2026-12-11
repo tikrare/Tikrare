@@ -1,0 +1,36 @@
+name: Tikrare Kopru EXE
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'kopru/**'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bagimliliklari kur
+        working-directory: kopru
+        run: npm install
+      - name: Ilk derleme (temel dosyayi indirir)
+        working-directory: kopru
+        run: npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output ilk.exe
+      - name: RR simgesini temel dosyaya isle
+        shell: pwsh
+        working-directory: kopru
+        run: |
+          Invoke-WebRequest -Uri https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe -OutFile rcedit.exe
+          $temel = Get-ChildItem "$HOME/.pkg-cache" -Recurse -File | Where-Object { $_.Name -like 'fetched-*win-x64*' } | Select-Object -First 1
+          Write-Host "Temel dosya: $($temel.FullName)"
+          ./rcedit.exe $temel.FullName --set-icon rr.ico --set-version-string ProductName Tikrare --set-version-string FileDescription Tikrare
+          Remove-Item ilk.exe
+      - name: Son derleme
+        working-directory: kopru
+        run: npx --yes @yao-pkg/pkg . --targets node22-win-x64 --output Tikrare.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tikrare
+          path: kopru/Tikrare.exe
