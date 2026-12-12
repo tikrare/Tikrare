@@ -132,6 +132,21 @@
     border-top: 1px solid rgba(255,60,70,.35); padding-top: calc(var(--u) * 3); }
   body.st-kizil .kalp { width: calc(var(--u) * 30); height: calc(var(--u) * 27); filter: drop-shadow(0 0 calc(var(--u) * 5) rgba(255,40,60,.9)); }
 
+
+  /* ===== Kızıl Kanat (gümüş çerçeve, amblemli) ===== */
+  .emb { display: none; }
+  body.st-re7 .dekor { display: none; }
+  body.st-re7 .kapsul { --kenar: #d8dbe4; border-width: calc(var(--u) * 3); border-radius: calc(var(--u) * 10) calc(var(--u) * 34) calc(var(--u) * 34) calc(var(--u) * 10);
+    background: radial-gradient(ellipse at 50% 0%, #2a0a10 0%, #060204 60%), #050204;
+    box-shadow: 0 0 calc(var(--u) * 10) rgba(255,30,50,.85), inset 0 0 0 calc(var(--u) * 3) #8e1020, inset 0 0 calc(var(--u) * 16) rgba(255,30,50,.5); }
+  body.st-re7 .sira { border: 0; background: none; box-shadow: none; width: calc(var(--u) * 56); font-weight: 900; font-size: calc(var(--u) * 44);
+    background: linear-gradient(180deg, #ffffff 25%, #9aa0ad 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none; filter: drop-shadow(0 calc(var(--u) * 2) calc(var(--u) * 2) rgba(0,0,0,.9)); }
+  body.st-re7 .emb { display: block; position: absolute; z-index: 1; right: calc(var(--u) * 12); top: 50%; width: calc(var(--u) * 104); height: calc(var(--u) * 86); margin-top: calc(var(--u) * -40); pointer-events: none; }
+  body.st-re7 .emb svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  body.st-re7 .emb .lg { font: italic 900 30px 'Segoe UI', Arial, sans-serif; fill: url(#embg); stroke: rgba(0,0,0,.6); stroke-width: .8; paint-order: stroke; }
+  body.st-re7 .bilgi { padding-right: calc(var(--u) * 116); }
+
   /* ===== Klasik görünüm seçenekleri (renk, şekil, efekt) ===== */
   body.renk-turkuaz:not(.st-kizil) .satir { --halka: linear-gradient(145deg, #7ff3ff, #18b6c9); --parla: rgba(40,230,255,.55); --tac: #7ff3ff; }
   body.renk-pembe:not(.st-kizil) .satir { --halka: linear-gradient(145deg, #ff9ad5, #e0408f); --parla: rgba(255,80,170,.55); --tac: #ff9ad5; }
@@ -186,6 +201,7 @@
   const token = location.pathname.split('/').pop();
   const params = new URLSearchParams(location.search);
   const DEMO = params.has('demo');
+  let LOGO = (params.get('logo') || '★').slice(0, 5);
   const ADET = Math.min(10, Math.max(1, parseInt(params.get('adet'), 10) || 5));
   document.documentElement.style.setProperty('--satir', ADET);
 
@@ -255,8 +271,10 @@
 
   function stilUygula(g) {
     g = g || {};
+    if (g.logo && !params.get('logo')) { LOGO = String(g.logo).slice(0, 5); document.querySelectorAll('.emb').forEach((e) => { e.innerHTML = embSvg(); }); }
     const b = document.body;
-    b.classList.toggle('st-kizil', g.stil === 'kizil' || g.stil === 'buz');
+    b.classList.toggle('st-kizil', g.stil === 'kizil' || g.stil === 'buz' || g.stil === 're7');
+    b.classList.toggle('st-re7', g.stil === 're7');
     b.classList.toggle('st-buz', g.stil === 'buz');
     [...b.classList].filter((c) => /^(renk|sekil|efekt)-/.test(c)).forEach((c) => b.classList.remove(c));
     if (g.renk && g.renk !== 'karisik') b.classList.add('renk-' + g.renk);
@@ -326,6 +344,21 @@
       '<polygon points="' + yildiz8(66, 110, 3.6, 1.7) + '" fill="#fff"/></g>';
   }
 
+  function embSvg() {
+    let y = '';
+    for (const yon of [-1, 1]) {
+      for (let k = 0; k < 7; k++) {
+        const a = (yon * (0.35 + k * 0.17));
+        const x = 50 + yon * (30 + Math.sin(k * 0.55) * 8), yy = 62 - k * 7.2;
+        y += '<polygon points="-9,0 0,-3.6 9,0 0,3.6" transform="translate(' + x.toFixed(1) + ',' + yy.toFixed(1) + ') rotate(' + (yon * (-60 + k * 10)) + ')" fill="#c9ced9" stroke="rgba(0,0,0,.4)" stroke-width=".5"/>';
+      }
+    }
+    return '<svg viewBox="0 0 100 80"><defs><linearGradient id="embg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9aa0ad"/></linearGradient></defs>' + y +
+      '<path d="M32 18 L35 6 L42 12 L50 1 L58 12 L65 6 L68 18 Z" fill="#ffc928" stroke="rgba(0,0,0,.5)" stroke-width="1"/><circle cx="50" cy="12" r="2" fill="#e11d2e"/>' +
+      '<text class="lg" x="50" y="50" text-anchor="middle">' + LOGO.replace(/[<>&]/g, '') + '</text>' +
+      '<polygon points="50,66 55,72 50,78 45,72" fill="#e11d2e" stroke="#ffd0d4" stroke-width="1"/></svg>';
+  }
+
   function noktali(n) {
     return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
@@ -342,7 +375,7 @@
     s.className = 'satir r' + (i + 1) + (k ? '' : ' bos');
     if (k) {
       s.innerHTML =
-        '<div class="kapsul"><div class="dekor dk">' + dekorSvg(i) + '</div><div class="dekor db">' + buzDekorSvg() + '</div></div>' +
+        '<div class="kapsul"><div class="emb">' + embSvg() + '</div><div class="dekor dk">' + dekorSvg(i) + '</div><div class="dekor db">' + buzDekorSvg() + '</div></div>' +
         '<div class="buzcerceve">' + buzCerceveSvg() + '</div>' +
         '<div class="sira">' + (i + 1) + '.</div>' +
         '<div class="avatar">' + defneSvg() + (i < 3 ? TAC : '') + (i < 3 ? ktacSvg() : '') + '<div class="halka"><img alt=""></div><div class="isik"></div>' +

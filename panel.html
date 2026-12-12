@@ -193,9 +193,13 @@
         <option value="klasik">Klasik</option>
         <option value="kizil">Kızıl Taht (taçlı, neon kırmızı)</option>
         <option value="buz">Buzlu Azerbaycan (bayraklı, buz çerçeveli)</option>
+        <option value="re7">Kızıl Kanat (gümüş çerçeve, amblemli)</option>
       </select>
     </label>
     <p style="margin:0 0 8px;color:#bbb;font-size:13px">Renk, şekil ve efekt seçenekleri Klasik tasarım içindir.</p>
+    <label>Amblem yazısı (Kızıl Kanat için, en fazla 5 harf, örn. RE7)
+      <input id="blogo" maxlength="5" placeholder="boş bırakırsan yıldız">
+    </label>
     <label>Renk
       <select id="brenk">
         <option value="karisik">Karışık (altın, gümüş, bronz)</option>
@@ -297,6 +301,7 @@
       document.getElementById('brenk').value = bg.renk || 'karisik';
       document.getElementById('bsekil').value = bg.sekil || 'daire';
       document.getElementById('befekt').value = bg.efekt || 'nefes';
+      document.getElementById('blogo').value = bg.logo || '';
     } catch (e) {}
   }
 
@@ -591,7 +596,8 @@
         stil: document.getElementById('bstil').value,
         renk: document.getElementById('brenk').value,
         sekil: document.getElementById('bsekil').value,
-        efekt: document.getElementById('befekt').value
+        efekt: document.getElementById('befekt').value,
+        logo: document.getElementById('blogo').value
       })
     });
   }

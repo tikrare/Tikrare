@@ -58,6 +58,7 @@ function abonelikDurum(k) {
 function aboneAktifMi(k) { return abonelikDurum(k).aktif; }
 
 try { db.exec("ALTER TABLE users ADD COLUMN begeni_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
+try { db.exec("ALTER TABLE users ADD COLUMN begeni_logo TEXT NOT NULL DEFAULT ''"); } catch (e) { /* sütun zaten var */ }
 try { db.exec("ALTER TABLE users ADD COLUMN jeton_stil TEXT NOT NULL DEFAULT 'klasik'"); } catch (e) { /* sütun zaten var */ }
 
 const app = express();
@@ -997,10 +998,10 @@ app.post('/api/tts-dene', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil', 'buz'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
-    'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt FROM users WHERE token = ?'
+    'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt, begeni_logo AS logo FROM users WHERE token = ?'
   ).get(req.params.token);
   res.json(k || { stil: 'klasik', renk: 'karisik', sekil: 'daire', efekt: 'nefes' });
 });
@@ -1009,10 +1010,11 @@ app.post('/api/begeni-gorunum', girisGerekli, (req, res) => {
   const renk = RENKLER.includes(req.body.renk) ? req.body.renk : 'karisik';
   const sekil = SEKILLER.includes(req.body.sekil) ? req.body.sekil : 'daire';
   const efekt = EFEKTLER.includes(req.body.efekt) ? req.body.efekt : 'nefes';
-  db.prepare('UPDATE users SET begeni_stil = ?, begeni_renk = ?, begeni_sekil = ?, begeni_efekt = ? WHERE id = ?')
-    .run(stil, renk, sekil, efekt, req.session.userId);
+  const logo = String(req.body.logo || '').replace(/[<>&"']/g, '').trim().slice(0, 5);
+  db.prepare('UPDATE users SET begeni_stil = ?, begeni_renk = ?, begeni_sekil = ?, begeni_efekt = ?, begeni_logo = ? WHERE id = ?')
+    .run(stil, renk, sekil, efekt, logo, req.session.userId);
   const k = db.prepare('SELECT token FROM users WHERE id = ?').get(req.session.userId);
-  io.to(k.token).emit('begeni-gorunum', { stil, renk, sekil, efekt });
+  io.to(k.token).emit('begeni-gorunum', { stil, renk, sekil, efekt, logo });
   res.json({ tamam: true });
 });
 
