@@ -7,7 +7,7 @@ const { exec } = require('child_process');
 
 const KLASOR = process.pkg ? path.dirname(process.execPath) : __dirname;
 const AYAR = path.join(KLASOR, 'ayar.json');
-const SITE = process.env.TIKRARE_SITE || 'https://tikrare.onrender.com';
+const SITE = process.env.TIKRARE_SITE || 'https://tikrare-1.onrender.com';
 const PORT = 47831;
 
 function hataGoster(e) {
