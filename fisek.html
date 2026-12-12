@@ -42,6 +42,69 @@
   }
   const RENKLER = ['#ff4d6d', '#ffd23f', '#3ee0ff', '#8affc1', '#c77dff', '#ff9f1c'];
 
+
+  // ---- Ses efektleri (WebAudio ile üretilir, dosya gerekmez). ?ses=0 kapatır, ?ses=0.5 kısar
+  const SES = P.get('ses') === null ? 0.8 : Math.max(0, Math.min(1, Number(P.get('ses'))));
+  let ac = null, gur = null;
+  function acAl() {
+    if (SES <= 0) return null;
+    try {
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); gur = ac.createGain(); gur.gain.value = SES; gur.connect(ac.destination); }
+      if (ac.state === 'suspended') ac.resume();
+    } catch (e) { return null; }
+    return ac;
+  }
+  function gurultu(sure) {
+    const n = Math.floor(ac.sampleRate * sure), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(); s.buffer = b; return s;
+  }
+  function sesFiske() { // yükselirken ıslık + hışırtı
+    if (!acAl()) return; const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1500, t + 1.1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+    o.connect(g); g.connect(gur); o.start(t); o.stop(t + 1.2);
+    const n = gurultu(1.2), f = ac.createBiquadFilter(), ng = ac.createGain();
+    f.type = 'bandpass'; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(4000, t + 1.1); f.Q.value = 1.2;
+    ng.gain.setValueAtTime(0.18, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    n.connect(f); f.connect(ng); ng.connect(gur); n.start(t);
+  }
+  function sesPatla() { // gümbürtü + çıtırtılar
+    if (!acAl()) return; const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(g); g.connect(gur); o.start(t); o.stop(t + 0.75);
+    const n = gurultu(0.8), f = ac.createBiquadFilter(), ng = ac.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.7);
+    ng.gain.setValueAtTime(0.8, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    n.connect(f); f.connect(ng); ng.connect(gur); n.start(t);
+    for (let k = 0; k < 22; k++) { // çıtırtı
+      const tt = t + 0.12 + Math.random() * 1.1, c = gurultu(0.04), cf = ac.createBiquadFilter(), cg = ac.createGain();
+      cf.type = 'highpass'; cf.frequency.value = 2500 + Math.random() * 3000;
+      cg.gain.setValueAtTime(0.25 * Math.random() + 0.05, tt); cg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.04);
+      c.connect(cf); cf.connect(cg); cg.connect(gur); c.start(tt);
+    }
+  }
+  function sesTopla() { // içe çekilme süpürmesi
+    if (!acAl()) return; const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(1200, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    o.connect(g); g.connect(gur); o.start(t); o.stop(t + 1);
+  }
+  function sesBuyuk() { // parlak çan sesi
+    if (!acAl()) return; const t = ac.currentTime;
+    [660, 880, 1320, 1760].forEach((fr, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), tt = t + i * 0.06;
+      o.type = 'sine'; o.frequency.value = fr;
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.28, tt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tt + 1.4);
+      o.connect(g); g.connect(gur); o.start(tt); o.stop(tt + 1.45);
+    });
+  }
+  addEventListener('pointerdown', acAl);
+
   const aktif = [], kuyruk = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const yumus = (t) => 1 - Math.pow(1 - t, 3);
@@ -56,7 +119,8 @@
       buyuk: Math.max(160, Math.min(W, H) * 0.34),
       izler: [], parc: null, faz: 0
     };
-    s.cy = s.yHedef;
+    s.cy = s.yHedef; s.ses = {};
+    sesFiske();
     s.renk = RENKLER[Math.floor(Math.random() * RENKLER.length)];
     s.yildiz = gift ? null : yildiz(s.renk);
     aktif.push(s);
@@ -91,7 +155,7 @@
         s.izler.push({ x: xs, y: y + s.avBoy / 2, o: 1, r: rnd(3, 7) });
         avatarCiz(s, xs, y, 1);
       } else if (t < t2) {
-        if (!s.parc) patlat(s);
+        if (!s.parc) { patlat(s); sesPatla(); }
         const dt = Math.min(0.05, 1 / 60), u = (t - t1) / PATLA;
         // parlama halkası
         if (u < 0.35) {
@@ -109,6 +173,7 @@
         });
       } else if (t < t3) {
         // Toparlanma: parçalar merkeze toplanır
+        if (!s.ses.t) { s.ses.t = 1; sesTopla(); }
         const u = (t - t2) / TOPLA, e = u * u * (3 - 2 * u);
         s.parc.forEach((p) => {
           if (p.gx === undefined) { p.gx = p.x; p.gy = p.y; }
@@ -118,6 +183,7 @@
         cx.globalAlpha = e * 0.9; cx.drawImage(s.gift || s.yildiz, s.x - s.buyuk * e * 0.5, s.cy - s.buyuk * e * 0.5, s.buyuk * e, s.buyuk * e);
       } else {
         // Büyük hediye görseli: patlama zıplaması, sonra solma
+        if (!s.ses.b) { s.ses.b = 1; sesBuyuk(); }
         const u = (t - t3) / TUT, pop = u < 0.2 ? 1 + 0.25 * Math.sin(u / 0.2 * Math.PI) : 1;
         let a = 1; if (t > t4) a = 1 - (t - t4) / SON;
         if (u < 0.12) { cx.globalAlpha = 1 - u / 0.12; cx.strokeStyle = '#fff'; cx.lineWidth = 8; cx.beginPath(); cx.arc(s.x, s.cy, s.buyuk * (0.4 + u * 4), 0, 7); cx.stroke(); }
