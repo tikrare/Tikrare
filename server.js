@@ -1159,7 +1159,15 @@ app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
 app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));
 app.get('/tts/:token', sayfa('tts.html'));
-app.use('/uploads', express.static(UPLOAD_DIR));
+app.get('/api/video-liste/:token', (req, res) => {
+  const k = db.prepare('SELECT id FROM users WHERE token = ?').get(req.params.token);
+  if (!k) return res.json([]);
+  const a = db.prepare('SELECT file_name, format FROM gift_videos WHERE user_id = ?').all(k.id);
+  const b = db.prepare('SELECT file_name, format FROM izleyici_videolar WHERE user_id = ?').all(k.id);
+  res.set('Cache-Control', 'no-store');
+  res.json(a.concat(b).map((v) => ({ dosya: '/uploads/' + v.file_name, bicim: v.format })));
+});
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.get('/panel.html', dugmeliSayfa('panel.html'));
 app.get('/videolar', sayfa('videolar.html'));
 app.get('/videolar.html', sayfa('videolar.html'));

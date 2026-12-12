@@ -14,7 +14,7 @@
 </head>
 <body>
 <div id="rozet"><img id="rresim" alt=""><span id="radi"></span></div>
-<div id="sahne"><video id="v" playsinline></video></div>
+<div id="sahne"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
   const BICIM = '43';
@@ -22,9 +22,11 @@
   const soket = io();
   soket.emit('katil', token);
 
-  const v = document.getElementById('v');
+  let v = document.getElementById('v');
+  const sahne = document.getElementById('sahne');
   const sira = [];
-  let oynuyor = false;
+  let oynuyor = false, bekci = null, ilerleme = 0, son = null;
+  const rozet = () => document.getElementById('rozet');
 
   soket.on('video-oynat', (veri) => {
     if (veri.bicim !== BICIM) return;
@@ -32,61 +34,89 @@
     siradaki();
   });
 
+  // Her video için temiz bir video öğesi: önceki oynatıcı takılsa bile bir sonraki etkilenmez
+  function yeniOge() {
+    const eski = v;
+    const e = document.createElement('video');
+    e.id = 'v'; e.playsInline = true; e.preload = 'auto';
+    e.addEventListener('playing', () => { ilerleme = Date.now(); e.style.display = 'block'; rozet().style.visibility = 'visible'; });
+    e.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
+    e.addEventListener('loadedmetadata', () => {
+      if (isFinite(e.duration)) { clearTimeout(son); son = setTimeout(() => { if (v === e) bitir(); }, (e.duration + 4) * 1000); }
+    });
+    e.addEventListener('ended', () => { if (v === e) bitir(); });
+    e.addEventListener('error', () => { if (v === e) bitir(); });
+    if (eski && eski.parentNode) { try { eski.pause(); eski.removeAttribute('src'); eski.load(); } catch (x) {} eski.remove(); }
+    sahne.appendChild(e);
+    v = e;
+    return e;
+  }
+
+  // Videoları önceden belleğe indir: oynarken ağdan akıtılmaz, takılma olmaz
+  const bellek = new Map();   // dosya -> Promise<blobUrl>
+  let toplamBoyut = 0;
+  function indir(dosya) {
+    if (bellek.has(dosya)) return bellek.get(dosya);
+    const p = fetch(dosya).then((r) => { if (!r.ok) throw new Error('indirilemedi'); return r.blob(); })
+      .then((b) => { toplamBoyut += b.size; return URL.createObjectURL(b); });
+    p.catch(() => bellek.delete(dosya));
+    bellek.set(dosya, p);
+    return p;
+  }
+  fetch('/api/video-liste/' + token).then((r) => r.json()).then(async (l) => {
+    for (const x of l) {
+      if (x.bicim !== BICIM) continue;
+      if (toplamBoyut > 250 * 1024 * 1024) break;
+      try { await indir(x.dosya); } catch (e) {}
+    }
+  }).catch(() => {});
+  function kaynakAl(dosya) {
+    // Bellekte yoksa en fazla 20 sn bekleyip tam indir; olmazsa doğrudan akıt
+    return Promise.race([indir(dosya), new Promise((_, ret) => setTimeout(ret, 20000))]).catch(() => dosya);
+  }
+
   function siradaki() {
     if (oynuyor || sira.length === 0) return;
     oynuyor = true;
     const o = sira.shift();
     rozetGoster(o);
-    v.src = o.dosya;
-    v.preload = 'auto';
-    v.muted = false;
-    kur();
-    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-  }
-
-  // Video yalnızca gerçekten oynamaya başlayınca görünür; takılırsa atlanır
-  let bekci = null, ilerleme = 0;
-  function kur() {
-    clearTimeout(bekci); ilerleme = Date.now();
-    v.style.display = 'none';
-    document.getElementById('rozet').style.visibility = 'hidden';
-    bekci = setTimeout(kontrol, 6000);
+    const e = yeniOge();
+    e.style.display = 'none';
+    rozet().style.visibility = 'hidden';
+    ilerleme = Date.now();
+    clearTimeout(bekci); bekci = setTimeout(kontrol, 6000);
+    e.muted = false;
+    kaynakAl(o.dosya).then((adres) => {
+      if (v !== e) return;
+      ilerleme = Date.now();
+      clearTimeout(bekci); bekci = setTimeout(kontrol, 6000);
+      e.src = adres;
+      const p = e.play();
+      if (p && p.catch) p.catch(() => { e.muted = true; e.play().catch(() => {}); });
+    });
   }
   function kontrol() {
     if (!oynuyor) return;
     // 6 sn içinde hiç ilerlemediyse (çözülemeyen codec, takılma) videoyu bırak
     if (Date.now() - ilerleme > 5500) { bitir(); return; }
-    // Ses ilerliyor ama görüntü karesi çözülmüyorsa (ör. H.265) dondurmadan kaldır
     try {
       const q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
       if (q && v.currentTime > 2 && q.totalVideoFrames - q.droppedVideoFrames < 3) { bitir(); return; }
     } catch (e) {}
     bekci = setTimeout(kontrol, 3000);
   }
-  v.addEventListener('playing', () => {
-    ilerleme = Date.now(); v.style.display = 'block';
-    document.getElementById('rozet').style.visibility = 'visible';
-  });
-  v.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
-  v.addEventListener('loadedmetadata', () => {
-    // Ne olursa olsun, süre + 4 sn sonra ekrandan kaldır
-    if (isFinite(v.duration)) { clearTimeout(v._son); v._son = setTimeout(bitir, (v.duration + 4) * 1000); }
-  });
-  v.addEventListener('ended', bitir);
-  v.addEventListener('error', bitir);
   function rozetGoster(o) {
-    const r = document.getElementById('rozet'), im = document.getElementById('rresim');
+    const r = rozet(), im = document.getElementById('rresim');
     if (!o.gonderen && !o.kullanici) { r.style.display = 'none'; return; }
     if (o.resim) { im.src = o.resim; im.style.display = 'block'; } else im.style.display = 'none';
     document.getElementById('radi').textContent = o.kullanici ? '@' + o.kullanici : o.gonderen;
     r.style.display = 'flex';
   }
   function bitir() {
-    clearTimeout(bekci); clearTimeout(v._son);
-    v.pause();
-    document.getElementById('rozet').style.display = 'none';
+    clearTimeout(bekci); clearTimeout(son);
+    rozet().style.display = 'none';
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (x) {}
     v.style.display = 'none';
-    v.removeAttribute('src');
     oynuyor = false;
     siradaki();
   }
