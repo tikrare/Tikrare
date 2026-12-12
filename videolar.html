@@ -255,11 +255,12 @@
       sayac[v.gift_name] = (sayac[v.gift_name] || 0) + 1;
       const s = document.createElement('tr');
       s.innerHTML = '<td></td><td>' + (v.format === '43' ? '4:3' : '9:16') + '</td>' +
-        '<td><button class="sil">Sil</button></td>';
+        '<td><button class="test" style="margin-right:6px;background:#19c37d;color:#04210f;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Test et</button><button class="sil">Sil</button></td>';
       s.children[0].textContent = etiket(v.gift_name);
+      s.querySelector('.test').onclick = () => fetch('/api/video-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: v.id }) });
       hediyeResmiEkle(s.children[0], v.gift_name);
       if (toplam[v.gift_name] > 1) s.children[0].appendChild(document.createTextNode(' (video ' + sayac[v.gift_name] + '/' + toplam[v.gift_name] + ')'));
-      s.querySelector('button').onclick = async () => {
+      s.querySelector('.sil').onclick = async () => {
         await fetch('/api/video/' + v.id, { method: 'DELETE' });
         yukle();
       };
@@ -478,7 +479,7 @@
     secilenler.forEach((s) => s.dosyalar.forEach((d) => { if (d.size > 50 * 1024 * 1024) buyuk.push(d.name); }));
     if (buyuk.length) { alert('50 MB üstü video yüklenemez: ' + buyuk.join(', ')); return; }
     const bicim = document.getElementById('bicim').value;
-    const hatalar = [];
+    const hatalar = [], tamamlar = [];
     for (const [k, s] of Array.from(secilenler.entries())) {
       const f = new FormData();
       f.append('hediye', s.ad);
@@ -486,11 +487,12 @@
       s.dosyalar.forEach((d) => f.append('video', d));
       try {
         const r = await fetch('/api/video', { method: 'POST', body: f });
-        if (r.ok) secilenler.delete(k); else hatalar.push(s.ad);
+        if (r.ok) { secilenler.delete(k); tamamlar.push(s.ad); } else hatalar.push(s.ad);
       } catch (e) { hatalar.push(s.ad); }
     }
     secimiIsaretle();
     yukle();
+    if (tamamlar.length) alert('Kaydedildi: ' + tamamlar.join(', ') + ' — aşağıdaki "yüklenen videolar" listesinde görünmeli.');
     if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 50 MB sınırı var).');
   }
 
