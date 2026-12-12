@@ -254,7 +254,7 @@ app.post('/api/video-test', girisGerekli, (req, res) => {
 app.post('/api/fisek-test', girisGerekli, (req, res) => {
   const k = testHediyeAdres(req.session.userId);
   const kat = hediyeListesi.find((h) => h.resim);
-  io.to(k.token).emit('fisek', { ad: 'Test', resim: '', hediye: kat ? kat.ad : 'Rose', hediyeResim: kat ? kat.resim : '', adet: 1 });
+  io.to(k.token).emit('fisek', { ad: 'Test', kullanici: 'test', resim: '', hediye: kat ? kat.ad : 'Rose', hediyeResim: kat ? kat.resim : '', adet: 1 });
   res.json({ tamam: true });
 });
 
@@ -645,7 +645,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
       }
       enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres);
-      io.to(token).emit('fisek', { ad: veri.nickname, resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
+      io.to(token).emit('fisek', { ad: veri.nickname, kullanici: veri.uniqueId || '', resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
       db.prepare(
         'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
       ).run(kullanici.id, veri.nickname, veri.profilePictureUrl || '', veri.giftName || '', jeton);

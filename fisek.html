@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Havai fişek</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+</head><body><canvas id="c"></canvas>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+  const P = new URLSearchParams(location.search);
+  const DEMO = P.get('demo') === '1';
+  const token = location.pathname.split('/').pop();
+  const cv = document.getElementById('c'), cx = cv.getContext('2d');
+  let W = 0, H = 0, D = 1;
+  function boyut() {
+    D = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * D; cv.height = H * D; cx.setTransform(D, 0, 0, D, 0, 0);
+  }
+  addEventListener('resize', boyut); boyut();
+
+  const onbellek = {};
+  function resimYukle(url) {
+    if (!url) return Promise.resolve(null);
+    if (onbellek[url]) return onbellek[url];
+    onbellek[url] = new Promise((ok) => {
+      const i = new Image(); i.crossOrigin = 'anonymous';
+      i.onload = () => ok(i);
+      i.onerror = () => {
+        const j = new Image();
+        j.onload = () => ok(j); j.onerror = () => ok(null); j.src = url;
+      };
+      i.src = url;
+    });
+    return onbellek[url];
+  }
+  // Hediye resmi yoksa: parlayan yıldız
+  function yildiz(renk) {
+    const s = 96, o = document.createElement('canvas'); o.width = o.height = s;
+    const g = o.getContext('2d'); g.translate(s / 2, s / 2);
+    g.shadowColor = renk; g.shadowBlur = 14; g.fillStyle = renk; g.beginPath();
+    for (let k = 0; k < 10; k++) { const r = k % 2 ? 16 : 40, a = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); return o;
+  }
+  const RENKLER = ['#ff4d6d', '#ffd23f', '#3ee0ff', '#8affc1', '#c77dff', '#ff9f1c'];
+
+  const aktif = [], kuyruk = [];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const yumus = (t) => 1 - Math.pow(1 - t, 3);
+
+  async function ekle(v) {
+    const [av, gift] = await Promise.all([resimYukle(v.resim), resimYukle(v.hediyeResim)]);
+    const s = {
+      v, av, gift, t0: performance.now(),
+      x: rnd(W * 0.22, W * 0.78), yBas: H + 60, yHedef: rnd(H * 0.22, H * 0.42),
+      avBoy: Math.max(70, Math.min(W, H) * 0.12),
+      kBoy: Math.max(34, Math.min(W, H) * 0.075),
+      buyuk: Math.max(160, Math.min(W, H) * 0.34),
+      izler: [], parc: null, faz: 0
+    };
+    s.cy = s.yHedef;
+    s.renk = RENKLER[Math.floor(Math.random() * RENKLER.length)];
+    s.yildiz = gift ? null : yildiz(s.renk);
+    aktif.push(s);
+  }
+  function sirayi() {
+    while (kuyruk.length && aktif.length < 5) ekle(kuyruk.shift());
+  }
+  function patlat(s) {
+    const n = 64, boy = s.kBoy;
+    s.parc = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + rnd(-0.08, 0.08), hiz = rnd(120, 430) * (Math.min(W, H) / 700);
+      s.parc.push({
+        x: s.x, y: s.cy, vx: Math.cos(a) * hiz, vy: Math.sin(a) * hiz - 40,
+        d: rnd(0, 6), dv: rnd(-5, 5), b: boy * rnd(0.6, 1.1), im: s.gift || s.yildiz
+      });
+    }
+  }
+  function ciz(now) {
+    cx.clearRect(0, 0, W, H);
+    for (let q = aktif.length - 1; q >= 0; q--) {
+      const s = aktif[q], t = (now - s.t0) / 1000;
+      const YUKSEL = 1.15, PATLA = 1.3, TOPLA = 0.95, TUT = 1.7, SON = 0.5;
+      const t1 = YUKSEL, t2 = t1 + PATLA, t3 = t2 + TOPLA, t4 = t3 + TUT, t5 = t4 + SON;
+      if (t >= t5) { aktif.splice(q, 1); continue; }
+      cx.save();
+      if (t < t1) {
+        // Yükseliş: profil resmi fişek gibi çıkar
+        const u = yumus(t / t1);
+        const y = s.yBas + (s.yHedef - s.yBas) * u;
+        const xs = s.x + Math.sin(t * 22) * 3;
+        s.izler.push({ x: xs, y: y + s.avBoy / 2, o: 1, r: rnd(3, 7) });
+        avatarCiz(s, xs, y, 1);
+      } else if (t < t2) {
+        if (!s.parc) patlat(s);
+        const dt = Math.min(0.05, 1 / 60), u = (t - t1) / PATLA;
+        // parlama halkası
+        if (u < 0.35) {
+          cx.globalAlpha = 1 - u / 0.35; cx.strokeStyle = s.renk; cx.lineWidth = 6;
+          cx.beginPath(); cx.arc(s.x, s.cy, 20 + u * 520, 0, 7); cx.stroke();
+          cx.globalAlpha = (1 - u / 0.35) * 0.5; cx.fillStyle = '#fff';
+          cx.beginPath(); cx.arc(s.x, s.cy, 60 * (1 - u / 0.35), 0, 7); cx.fill();
+        }
+        // avatar küçülerek kaybolur
+        if (u < 0.25) avatarCiz(s, s.x, s.cy, 1 - u / 0.25, 1 - u * 1.5);
+        s.parc.forEach((p) => {
+          p.vy += 520 * dt; p.vx *= 0.985; p.vy *= 0.985;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.d += p.dv * dt;
+          pc(p, 1, p.b);
+        });
+      } else if (t < t3) {
+        // Toparlanma: parçalar merkeze toplanır
+        const u = (t - t2) / TOPLA, e = u * u * (3 - 2 * u);
+        s.parc.forEach((p) => {
+          if (p.gx === undefined) { p.gx = p.x; p.gy = p.y; }
+          p.x = p.gx + (s.x - p.gx) * e; p.y = p.gy + (s.cy - p.gy) * e; p.d += p.dv * 0.016;
+          pc(p, 1 - 0.3 * e, p.b * (1 - 0.35 * e));
+        });
+        cx.globalAlpha = e * 0.9; cx.drawImage(s.gift || s.yildiz, s.x - s.buyuk * e * 0.5, s.cy - s.buyuk * e * 0.5, s.buyuk * e, s.buyuk * e);
+      } else {
+        // Büyük hediye görseli: patlama zıplaması, sonra solma
+        const u = (t - t3) / TUT, pop = u < 0.2 ? 1 + 0.25 * Math.sin(u / 0.2 * Math.PI) : 1;
+        let a = 1; if (t > t4) a = 1 - (t - t4) / SON;
+        if (u < 0.12) { cx.globalAlpha = 1 - u / 0.12; cx.strokeStyle = '#fff'; cx.lineWidth = 8; cx.beginPath(); cx.arc(s.x, s.cy, s.buyuk * (0.4 + u * 4), 0, 7); cx.stroke(); }
+        cx.globalAlpha = a;
+        const b = s.buyuk * pop, im = s.gift || s.yildiz;
+        cx.shadowColor = s.renk; cx.shadowBlur = 40;
+        cx.drawImage(im, s.x - b / 2, s.cy - b / 2, b, b);
+        cx.shadowBlur = 0;
+        yaziCiz(s, a);
+      }
+      cx.restore();
+      izCiz(s);
+    }
+  }
+  function pc(p, a, b) {
+    cx.save(); cx.globalAlpha = a; cx.translate(p.x, p.y); cx.rotate(p.d);
+    cx.drawImage(p.im, -b / 2, -b / 2, b, b); cx.restore();
+  }
+  function izCiz(s) {
+    for (let k = s.izler.length - 1; k >= 0; k--) {
+      const i = s.izler[k]; i.o -= 0.035; i.y += 1.5;
+      if (i.o <= 0) { s.izler.splice(k, 1); continue; }
+      cx.save(); cx.globalAlpha = i.o; cx.fillStyle = k % 2 ? '#ffd23f' : '#ff9f1c';
+      cx.shadowColor = '#ffb703'; cx.shadowBlur = 10;
+      cx.beginPath(); cx.arc(i.x + rnd(-6, 6), i.y, i.r * i.o, 0, 7); cx.fill(); cx.restore();
+    }
+  }
+  function avatarCiz(s, x, y, a, olcek) {
+    const r = s.avBoy / 2 * (olcek || 1);
+    cx.save(); cx.globalAlpha = a; cx.shadowColor = '#ffd23f'; cx.shadowBlur = 24;
+    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = '#222'; cx.fill(); cx.shadowBlur = 0;
+    cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.clip();
+    if (s.av) cx.drawImage(s.av, x - r, y - r, r * 2, r * 2);
+    else { cx.fillStyle = s.renk; cx.fillRect(x - r, y - r, r * 2, r * 2); }
+    cx.restore();
+    cx.lineWidth = 4; cx.strokeStyle = '#ffd23f'; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.stroke();
+    const kad = s.v.kullanici ? '@' + s.v.kullanici : String(s.v.ad || '');
+    const fs = Math.max(16, s.avBoy * 0.26);
+    cx.font = '800 ' + fs + 'px Segoe UI,Arial,sans-serif'; cx.textAlign = 'center'; cx.lineJoin = 'round';
+    cx.lineWidth = 5; cx.strokeStyle = '#000b'; cx.strokeText(kad.slice(0, 24), x, y + r + fs * 1.2);
+    cx.fillStyle = '#fff'; cx.fillText(kad.slice(0, 24), x, y + r + fs * 1.2);
+    cx.restore();
+  }
+  function yaziCiz(s, a) {
+    const ad = String(s.v.ad || '').slice(0, 22), alt = (s.v.adet > 1 ? s.v.adet + ' x ' : '') + (s.v.hediye || '');
+    cx.save(); cx.globalAlpha = a; cx.textAlign = 'center'; cx.lineJoin = 'round';
+    const f = Math.max(22, s.buyuk * 0.17), y = s.cy + s.buyuk / 2 + f * 1.2;
+    cx.font = '800 ' + f + 'px Segoe UI,Arial,sans-serif';
+    cx.lineWidth = 7; cx.strokeStyle = '#000a'; cx.strokeText(ad, s.x, y);
+    cx.fillStyle = '#fff'; cx.fillText(ad, s.x, y);
+    if (alt) {
+      cx.font = '700 ' + f * 0.75 + 'px Segoe UI,Arial,sans-serif';
+      cx.strokeText(alt, s.x, y + f * 0.95); cx.fillStyle = s.renk; cx.fillText(alt, s.x, y + f * 0.95);
+    }
+    cx.restore();
+  }
+  function dongu(now) { sirayi(); ciz(now); requestAnimationFrame(dongu); }
+  requestAnimationFrame(dongu);
+
+  function olay(v) { if (kuyruk.length < 20) kuyruk.push(v); }
+  if (DEMO) {
+    const dummy = (r) => { const o = document.createElement('canvas'); o.width = o.height = 128; const g = o.getContext('2d'); g.fillStyle = r; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.fillText('♥', 64, 88); return o.toDataURL(); };
+    const adlar = ['Ayşe', 'Mehmet', 'rare.1964'];
+    let k = 0;
+    const ver = () => { olay({ ad: adlar[k % 3], resim: dummy('#3a7bd5'), hediye: 'Rose', hediyeResim: P.get('yok') ? '' : dummy('#e0245e'), adet: 1 + k % 3 }); k++; };
+    ver(); setInterval(ver, 4500);
+    document.body.style.background = '#1b1b2b';
+  } else if (typeof io === 'function') {
+    const soket = io();
+    const katil = () => soket.emit('katil', token);
+    soket.on('connect', katil); katil();
+    soket.on('fisek', olay);
+  }
+})();
+</script></body></html>
