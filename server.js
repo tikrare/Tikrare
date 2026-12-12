@@ -1059,7 +1059,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-12-sayim';
+const SURUM = '2026-12-12-fisek';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
