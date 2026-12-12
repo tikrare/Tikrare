@@ -6,10 +6,14 @@
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
   #sahne { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  #rozet { position: fixed; top: 9vh; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; z-index: 5; text-align: center; max-width: 90vw; }
+  #rozet img { width: 18vmin; height: 18vmin; border-radius: 50%; object-fit: cover; border: 4px solid #ffd23f; box-shadow: 0 0 18px #ffd23faa; background: #222; }
+  #rozet span { margin-top: 8px; font: 800 4.2vmin Segoe UI, Arial, sans-serif; color: #fff; text-shadow: 0 0 6px #000, 0 0 3px #000, 2px 2px 4px #000; overflow-wrap: anywhere; }
   video { max-width: 100%; max-height: 100%; aspect-ratio: 4 / 3; object-fit: contain; display: none; }
 </style>
 </head>
 <body>
+<div id="rozet"><img id="rresim" alt=""><span id="radi"></span></div>
 <div id="sahne"><video id="v" playsinline></video></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -24,14 +28,16 @@
 
   soket.on('video-oynat', (veri) => {
     if (veri.bicim !== BICIM) return;
-    sira.push(veri.dosya);
+    sira.push(veri);
     siradaki();
   });
 
   function siradaki() {
     if (oynuyor || sira.length === 0) return;
     oynuyor = true;
-    v.src = sira.shift();
+    const o = sira.shift();
+    rozetGoster(o);
+    v.src = o.dosya;
     v.style.display = 'block';
     v.muted = false;
     v.play().catch(() => { v.muted = true; v.play(); });
@@ -39,7 +45,15 @@
 
   v.addEventListener('ended', bitir);
   v.addEventListener('error', bitir);
+  function rozetGoster(o) {
+    const r = document.getElementById('rozet'), im = document.getElementById('rresim');
+    if (!o.gonderen && !o.kullanici) { r.style.display = 'none'; return; }
+    if (o.resim) { im.src = o.resim; im.style.display = 'block'; } else im.style.display = 'none';
+    document.getElementById('radi').textContent = o.kullanici ? '@' + o.kullanici : o.gonderen;
+    r.style.display = 'flex';
+  }
   function bitir() {
+    document.getElementById('rozet').style.display = 'none';
     v.style.display = 'none';
     v.removeAttribute('src');
     oynuyor = false;

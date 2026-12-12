@@ -123,7 +123,8 @@ function kopruLinkler(req, token) {
     enbuyuk: kok + '/siralama/enbuyuk/' + token,
     tts: kok + '/tts/' + token,
     video916: kok + '/v/916/' + token,
-    video43: kok + '/v/43/' + token
+    video43: kok + '/v/43/' + token,
+    fisek: kok + '/v/fisek/' + token
   };
 }
 app.post('/api/kopru-giris', (req, res) => {
@@ -166,7 +167,7 @@ const depo = multer.diskStorage({
 const yukle = multer({
   storage: depo,
   limits: { fileSize: 50 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith('video/'))
+  fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith('video/') || /\.(mp4|webm|mov|mkv|m4v|avi)$/i.test(file.originalname))
 });
 
 app.get('/api/ben', girisGerekli, (req, res) => {
@@ -189,7 +190,8 @@ app.get('/api/ben', girisGerekli, (req, res) => {
       jeton: kok + '/siralama/jeton/' + k.token,
       begeni: kok + '/siralama/begeni/' + k.token,
       enbuyuk: kok + '/siralama/enbuyuk/' + k.token,
-      tts: kok + '/tts/' + k.token
+      tts: kok + '/tts/' + k.token,
+      fisek: kok + '/v/fisek/' + k.token
     }
   });
 });
@@ -209,6 +211,7 @@ app.post('/api/video', girisGerekli, yukle.array('video', 100), (req, res) => {
   }
   const ekle = db.prepare('INSERT INTO gift_videos (user_id, gift_name, file_name, format) VALUES (?, ?, ?, ?)');
   dosyalar.forEach((d) => ekle.run(req.session.userId, hediye, d.filename, bicim));
+  console.log('video kaydedildi:', req.session.userId, hediye, dosyalar.length + ' dosya, klasor=' + UPLOAD_DIR);
   res.json({ tamam: true, adet: dosyalar.length });
 });
 
@@ -232,6 +235,26 @@ app.delete('/api/izleyici-video/:id', girisGerekli, (req, res) => {
   if (!v) return res.status(404).json({ hata: 'Bulunamadı.' });
   fs.unlink(path.join(UPLOAD_DIR, v.file_name), () => {});
   db.prepare('DELETE FROM izleyici_videolar WHERE id = ?').run(v.id);
+  res.json({ tamam: true });
+});
+
+
+// Test: panelden bir hediye gelmiş gibi video ve havai fişek oynatır
+function testHediyeAdres(uid, gift) {
+  const k = db.prepare('SELECT token, username FROM users WHERE id = ?').get(uid);
+  return k;
+}
+app.post('/api/video-test', girisGerekli, (req, res) => {
+  const v = db.prepare('SELECT * FROM gift_videos WHERE id = ? AND user_id = ?').get(req.body.id, req.session.userId);
+  if (!v) return res.status(404).json({ hata: 'Bulunamadı.' });
+  const k = testHediyeAdres(req.session.userId);
+  io.to(k.token).emit('video-oynat', { dosya: '/uploads/' + v.file_name, bicim: v.format, gonderen: 'Test', kullanici: k.username, resim: '', hediye: v.gift_name });
+  res.json({ tamam: true });
+});
+app.post('/api/fisek-test', girisGerekli, (req, res) => {
+  const k = testHediyeAdres(req.session.userId);
+  const kat = hediyeListesi.find((h) => h.resim);
+  io.to(k.token).emit('fisek', { ad: 'Test', resim: '', hediye: kat ? kat.ad : 'Rose', hediyeResim: kat ? kat.resim : '', adet: 1 });
   res.json({ tamam: true });
 });
 
@@ -622,6 +645,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
       }
       enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres);
+      io.to(token).emit('fisek', { ad: veri.nickname, resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
       db.prepare(
         'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
       ).run(kullanici.id, veri.nickname, veri.profilePictureUrl || '', veri.giftName || '', jeton);
@@ -669,6 +693,8 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         dosya: '/uploads/' + video.file_name,
         bicim: video.format,
         gonderen: veri.nickname,
+        kullanici: veri.uniqueId || '',
+        resim: veri.profilePictureUrl || '',
         hediye: veri.giftName
       });
     }
@@ -691,6 +717,8 @@ function yayinaBaglanIc(kullanici, kopruMu) {
       dosya: '/uploads/' + kayit.file_name,
       bicim: kayit.format,
       gonderen: v.nickname,
+      kullanici: v.uniqueId || '',
+      resim: v.profilePictureUrl || '',
       hediye: ''
     });
   }
@@ -1126,6 +1154,7 @@ const dugmeliSayfa = (ad) => (req, res) => {
 app.get('/', dugmeliSayfa('login.html'));
 app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
+app.get('/v/fisek/:token', sayfa('fisek.html'));
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
 app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));
