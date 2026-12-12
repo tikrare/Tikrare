@@ -163,6 +163,54 @@
   .gsay .n.pop { animation: gpop .5s ease-out; }
   @keyframes gpop { 0% { transform: scale(1); } 40% { transform: scale(1.3); color: #ffd44a; } 100% { transform: scale(1); } }
 
+  /* ===== Pembe Rüya (hareketli neon pembe tasarım) ===== */
+  #pembe { display: none; position: absolute; left: 0; top: 0; width: 1190px; height: 1220px; transform-origin: 0 0; }
+  body.st-pembe #pembe { display: block; }
+  body.st-pembe #liste, body.st-pembe #glad { display: none; }
+  .prow { position: absolute; left: 0; width: 1190px; height: 220px; }
+  .pplate { position: absolute; left: 205px; top: 42px; width: 960px; height: 150px; box-sizing: border-box; border: 4px solid #ff8fd0; border-radius: 30px 36px 36px 30px;
+    background: radial-gradient(ellipse at 85% 50%, rgba(255,90,180,.28), rgba(0,0,0,0) 60%), linear-gradient(180deg, #14060f, #05020a);
+    box-shadow: 0 0 18px rgba(255,90,190,.85), inset 0 0 22px rgba(255,90,190,.35); animation: pneon 2.6s ease-in-out infinite; overflow: hidden; }
+  @keyframes pneon { 0%,100% { box-shadow: 0 0 12px rgba(255,90,190,.65), inset 0 0 16px rgba(255,90,190,.25); } 50% { box-shadow: 0 0 26px rgba(255,120,205,1), inset 0 0 28px rgba(255,90,190,.5); } }
+  .pmot { position: absolute; left: 850px; top: -6px; width: 300px; height: 190px; overflow: visible; transform: scale(1.18); transform-origin: 100% 50%; }
+  .pmot svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  .pring { position: absolute; left: 150px; top: 20px; width: 190px; height: 190px; border-radius: 50%; box-sizing: border-box; border: 6px solid #ff9fd8;
+    box-shadow: 0 0 20px rgba(255,100,200,.95), inset 0 0 14px rgba(255,100,200,.6); background: #12060f; overflow: hidden; animation: pneon 2.6s ease-in-out infinite; }
+  .pring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pcrown { position: absolute; left: 118px; top: -22px; width: 150px; height: 90px; transform: rotate(-14deg); filter: drop-shadow(0 0 10px rgba(255,200,120,.7)); animation: pcr 3s ease-in-out infinite; }
+  @keyframes pcr { 0%,100% { transform: rotate(-14deg) translateY(0); } 50% { transform: rotate(-11deg) translateY(-5px); } }
+  .prank { position: absolute; left: 6px; top: 50px; width: 150px; height: 140px; }
+  .prank svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+  .prank b { position: absolute; left: 0; right: 0; top: 18px; text-align: center; font: 900 78px/90px 'Segoe UI', Arial, sans-serif; color: #fff;
+    text-shadow: 0 0 14px #ff6fc4, 0 0 28px #ff3fae, 0 3px 4px #000; }
+  .pname { position: absolute; left: 390px; width: 460px; top: 50px; font: italic 600 66px/76px 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #fff; text-shadow: 0 0 12px #ff7fcb, 0 0 26px #ff4fb2, 0 3px 3px #000; }
+  .pcnt { position: absolute; left: 400px; top: 124px; display: flex; align-items: center; gap: 16px; font: 500 52px/58px Georgia, 'Times New Roman', serif; color: #fff; text-shadow: 0 0 10px rgba(255,120,200,.8), 0 2px 3px #000; }
+  .pcnt svg { width: 52px; height: 48px; filter: drop-shadow(0 0 8px #ff4fae); animation: pkalp 1.4s ease-in-out infinite; }
+  @keyframes pkalp { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+  .pcnt .n.pop { animation: gpop .5s ease-out; }
+  .pspark { transform-box: fill-box; transform-origin: center; animation: ptw 2.2s ease-in-out infinite; }
+  @keyframes ptw { 0%,100% { opacity: .25; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+  .pwing { transform-box: view-box; transform-origin: 150px 90px; animation: pflap .7s ease-in-out infinite; }
+  @keyframes pflap { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(.38); } }
+  .pfloat { animation: pfl 3.4s ease-in-out infinite; }
+  @keyframes pfl { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  .pwave { transform-box: view-box; transform-origin: 188px 108px; animation: pwv 1s ease-in-out infinite; }
+  @keyframes pwv { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(26deg); } }
+  .pheart { transform-box: fill-box; transform-origin: center; animation: pkalp 1.2s ease-in-out infinite; }
+  .pblink { transform-box: fill-box; transform-origin: center; animation: pbl 4s infinite; }
+  @keyframes pbl { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  .ptail { transform-box: view-box; transform-origin: 196px 128px; animation: ptl 2.2s ease-in-out infinite; }
+  @keyframes ptl { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(14deg); } }
+  .pmoon { animation: pmn 4s ease-in-out infinite; }
+  @keyframes pmn { 0%,100% { filter: drop-shadow(0 0 6px rgba(255,150,215,.7)); } 50% { filter: drop-shadow(0 0 16px rgba(255,190,235,1)); } }
+  .pbow { transform-box: view-box; transform-origin: 150px 70px; animation: pbw 3s ease-in-out infinite; }
+  @keyframes pbw { 0%,100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(3deg) scale(1.04); } }
+  .pswing { transform-box: view-box; transform-origin: 150px 98px; animation: psw 2.4s ease-in-out infinite; }
+  @keyframes psw { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+  .pcpet { transform-box: fill-box; transform-origin: center; animation: pcp 5s ease-in-out infinite; }
+  @keyframes pcp { 0%,100% { transform: translate(0,0) rotate(0); } 50% { transform: translate(-6px,8px) rotate(50deg); opacity: .5; } }
+
   /* ===== Klasik görünüm seçenekleri (renk, şekil, efekt) ===== */
   body.renk-turkuaz:not(.st-kizil) .satir { --halka: linear-gradient(145deg, #7ff3ff, #18b6c9); --parla: rgba(40,230,255,.55); --tac: #7ff3ff; }
   body.renk-pembe:not(.st-kizil) .satir { --halka: linear-gradient(145deg, #ff9ad5, #e0408f); --parla: rgba(255,80,170,.55); --tac: #ff9ad5; }
@@ -213,6 +261,7 @@
 <body>
 <div id="liste"></div>
 <div id="glad"></div>
+<div id="pembe"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
   const token = location.pathname.split('/').pop();
@@ -292,6 +341,8 @@
     const b = document.body;
     b.classList.toggle('st-kizil', g.stil === 'kizil' || g.stil === 'buz' || g.stil === 're7');
     b.classList.toggle('st-glad', g.stil === 'glad');
+    b.classList.toggle('st-pembe', g.stil === 'pembe');
+    pembeOlcek();
     gladOlcek();
     b.classList.toggle('st-re7', g.stil === 're7');
     b.classList.toggle('st-buz', g.stil === 'buz');
@@ -493,7 +544,136 @@
       if (t !== r.toplam) { const artti = r.toplam >= 0 && t > r.toplam; r.toplam = t; r.n.textContent = noktali(t); if (artti) popla(r.n); }
     });
   }
-  function ciz(liste) { cizKlasik(liste); gladCiz(liste); }
+
+  // ===== Pembe Rüya: hareketli neon pembe tasarım (kelebek, ayıcık, kedi-ay, fiyonk, taç) =====
+  const PY = [20, 252, 484, 716, 948];
+  const PROW = [];
+  function pembeOlcek() {
+    const g = document.getElementById('pembe');
+    if (!g) return;
+    const n = Math.min(ADET, 5);
+    const h = PY[n - 1] + 215;
+    g.style.transform = 'scale(' + Math.min(window.innerWidth / 1190, window.innerHeight / h) + ')';
+  }
+  window.addEventListener('resize', pembeOlcek);
+  function pCicek(x, y, s, d) {
+    let t = '';
+    for (let k = 0; k < 5; k++) t += '<ellipse cx="0" cy="-9" rx="5.5" ry="9" fill="#ffb3de" stroke="#ff7cc6" stroke-width=".8" transform="rotate(' + (k * 72) + ')"/>';
+    return '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" class="pcpet" style="animation-delay:-' + d + 's">' + t + '<circle r="3" fill="#ffe27a"/></g>';
+  }
+  function pKip(x, y, s, d) {
+    return '<path class="pspark" style="animation-delay:-' + d + 's" transform="translate(' + x + ',' + y + ') scale(' + s + ')" d="M0,-10 Q1.5,-1.5 10,0 Q1.5,1.5 0,10 Q-1.5,1.5 -10,0 Q-1.5,-1.5 0,-10Z" fill="#fff"/>';
+  }
+  const PKALP = '<svg viewBox="0 0 24 22"><defs><linearGradient id="pkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff2f9e"/></linearGradient></defs><path d="M12 21 C5 15 1 11.5 1 7 C1 3.5 3.6 1 6.8 1 C9 1 10.9 2.2 12 4 C13.1 2.2 15 1 17.2 1 C20.4 1 23 3.5 23 7 C23 11.5 19 15 12 21 Z" fill="url(#pkg)"/></svg>';
+  function pHeartPath(cx, cy, s) {
+    return '<path transform="translate(' + cx + ',' + cy + ') scale(' + s + ')" d="M0,22 C-24,4 -28,-8 -28,-16 C-28,-26 -20,-30 -14,-30 C-8,-30 -3,-26 0,-20 C3,-26 8,-30 14,-30 C20,-30 28,-26 28,-16 C28,-8 24,4 0,22Z"/>';
+  }
+  function pMotif(i) {
+    const grad = '<defs><linearGradient id="pg' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc2e6"/><stop offset="1" stop-color="#ff5fb8"/></linearGradient>' +
+      '<radialGradient id="pm' + i + '" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffe3f3"/><stop offset="1" stop-color="#ff7fc8"/></radialGradient></defs>';
+    if (i === 0) { // kelebek
+      const kanat = '<path d="M150,92 C130,20 50,18 28,56 C12,90 52,112 150,100Z" fill="url(#pg0)" stroke="#fff" stroke-width="2.5" stroke-opacity=".8"/>' +
+        '<path d="M150,102 C100,108 56,138 84,168 C112,190 146,146 150,116Z" fill="url(#pg0)" stroke="#fff" stroke-width="2.5" stroke-opacity=".8"/>' +
+        '<path d="M150,92 C120,60 80,46 46,56 M150,98 C110,92 70,86 40,80 M150,108 C120,120 100,140 90,158" fill="none" stroke="#ff4fae" stroke-width="2" opacity=".7"/>' +
+        '<circle cx="70" cy="64" r="8" fill="#fff" opacity=".55"/><circle cx="92" cy="150" r="6" fill="#fff" opacity=".55"/>';
+      return '<svg viewBox="0 0 300 190">' + grad + '<g class="pfloat">' +
+        '<g class="pwing">' + kanat + '</g><g class="pwing" style="transform:scaleX(-1)"><g transform="translate(300,0) scale(-1,1)">' + kanat + '</g></g>' +
+        '<ellipse cx="150" cy="105" rx="7" ry="44" fill="#ffc0e4" stroke="#fff" stroke-width="2"/><path d="M146,64 C138,40 128,34 120,32 M154,64 C162,40 172,34 180,32" stroke="#fff" stroke-width="2.5" fill="none"/></g>' +
+        pCicek(60, 150, .9, 0.5) + pCicek(230, 160, .8, 2) + pCicek(250, 40, .9, 3) + pKip(40, 30, 1, 0) + pKip(270, 100, .8, 1) + pKip(210, 20, .7, 1.8) + '</svg>';
+    }
+    if (i === 1) { // ayıcık
+      return '<svg viewBox="0 0 300 190">' + grad + '<g class="pfloat">' +
+        '<circle cx="118" cy="52" r="17" fill="#f5cfe0"/><circle cx="118" cy="52" r="9" fill="#ff9ccf"/><circle cx="182" cy="52" r="17" fill="#f5cfe0"/><circle cx="182" cy="52" r="9" fill="#ff9ccf"/>' +
+        '<ellipse cx="150" cy="148" rx="46" ry="40" fill="#f9dbe8"/><ellipse cx="150" cy="156" rx="28" ry="26" fill="#fff0f6"/>' +
+        '<circle cx="150" cy="86" r="46" fill="#f9dbe8"/><ellipse cx="150" cy="100" rx="19" ry="14" fill="#fff"/><ellipse cx="150" cy="94" rx="6.5" ry="4.5" fill="#6b2b4a"/><path d="M150,98 L150,104 M143,107 Q150,112 157,107" stroke="#6b2b4a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+        '<ellipse class="pblink" cx="132" cy="80" rx="4.5" ry="6" fill="#4a1d38"/><ellipse class="pblink" cx="168" cy="80" rx="4.5" ry="6" fill="#4a1d38"/><circle cx="121" cy="98" r="8" fill="#ff9ccf" opacity=".7"/><circle cx="179" cy="98" r="8" fill="#ff9ccf" opacity=".7"/>' +
+        '<path d="M120,52 q-18,-14 -4,-24 q10,6 4,24z M120,52 q18,-14 4,-24 q-10,6 -4,24z" fill="#ff5fb8" transform="translate(52,-4) scale(.8)"/><circle cx="170" cy="30" r="4" fill="#ff3fa6"/>' +
+        '<g class="pheart" fill="url(#pg1)" stroke="#fff" stroke-width="2.5">' + pHeartPath(116, 140, 1) + '</g>' +
+        '<ellipse cx="106" cy="134" rx="14" ry="17" fill="#f9dbe8" transform="rotate(28 106 134)"/>' +
+        '<g class="pwave"><ellipse cx="198" cy="118" rx="13" ry="25" fill="#f9dbe8" transform="rotate(-24 198 118)"/></g></g>' +
+        pKip(40, 40, 1, 0) + pKip(262, 150, .9, 1.2) + pKip(30, 150, .7, .6) + pCicek(250, 40, .9, 1) + pCicek(40, 170, .8, 2.5) + '</svg>';
+    }
+    if (i === 2) { // kedi ve ay
+      return '<svg viewBox="0 0 300 190">' + grad +
+        '<ellipse cx="90" cy="172" rx="90" ry="22" fill="#ff6fc0" opacity=".35"/><ellipse cx="150" cy="176" rx="70" ry="20" fill="#ffa0d8" opacity=".35"/>' +
+        '<defs><mask id="pmk"><rect width="300" height="190" fill="#000"/><circle cx="190" cy="95" r="82" fill="#fff"/><circle cx="226" cy="84" r="70" fill="#000"/></mask></defs>' +
+        '<g class="pmoon"><rect width="300" height="190" fill="url(#pm2)" mask="url(#pmk)"/></g>' +
+        '<g class="pfloat"><path class="ptail" d="M200,150 C236,152 244,120 228,106" fill="none" stroke="#0b0509" stroke-width="9" stroke-linecap="round"/>' +
+        '<ellipse cx="170" cy="138" rx="26" ry="30" fill="#0b0509"/><circle cx="170" cy="94" r="22" fill="#0b0509"/>' +
+        '<path d="M152,80 L150,56 L168,72Z M188,80 L190,56 L172,72Z" fill="#0b0509"/>' +
+        '<ellipse class="pblink" cx="162" cy="94" rx="3.6" ry="5" fill="#ffd0ec"/><ellipse class="pblink" cx="178" cy="94" rx="3.6" ry="5" fill="#ffd0ec"/>' +
+        '<path d="M162,110 q8,-8 16,0 q-8,10 -16,0z M170,104 l-8,-4 l16,0z" fill="#ff5fb8"/><path d="M148,166 q22,10 44,0" stroke="#0b0509" stroke-width="9" stroke-linecap="round" fill="none"/></g>' +
+        pKip(40, 30, 1, 0) + pKip(100, 80, .7, 1.1) + pKip(270, 40, .9, 1.7) + pKip(60, 140, .6, .4) + pKip(130, 20, .8, 2) + '</svg>';
+    }
+    if (i === 3) { // fiyonk
+      return '<svg viewBox="0 0 300 190">' + grad + '<g class="pbow">' +
+        '<path d="M150,70 C100,10 30,20 36,70 C40,118 110,110 150,84Z" fill="url(#pg3)" stroke="#fff" stroke-width="2.5" stroke-opacity=".85"/>' +
+        '<path d="M150,70 C200,10 270,20 264,70 C260,118 190,110 150,84Z" fill="url(#pg3)" stroke="#fff" stroke-width="2.5" stroke-opacity=".85"/>' +
+        '<path d="M142,84 L98,170 L128,160 L146,184 L156,92Z" fill="#ff7fc8" stroke="#fff" stroke-width="2" stroke-opacity=".8"/><path d="M158,84 L202,170 L172,160 L154,184 L144,92Z" fill="#ff7fc8" stroke="#fff" stroke-width="2" stroke-opacity=".8"/>' +
+        '<path d="M60,60 C80,40 110,48 130,70 M240,60 C220,40 190,48 170,70" stroke="#fff" stroke-width="3" fill="none" opacity=".55"/>' +
+        '<rect x="132" y="56" width="36" height="40" rx="14" fill="#ff5fb8" stroke="#fff" stroke-width="2.5"/>' +
+        '<g class="pheart" fill="#ffd6ee" stroke="#ff3fa6" stroke-width="2">' + pHeartPath(150, 76, .5) + '</g></g>' +
+        '<g class="pswing"><path d="M150,98 L150,126" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><g class="pheart" fill="url(#pg3)" stroke="#fff" stroke-width="2.5">' + pHeartPath(150, 146, .8) + '</g></g>' +
+        pKip(30, 150, 1, 0) + pKip(270, 150, .8, 1) + pKip(60, 20, .7, 1.8) + pCicek(260, 30, .8, 0.5) + '</svg>';
+    }
+    // taç
+    return '<svg viewBox="0 0 300 190">' + grad +
+      '<ellipse cx="80" cy="176" rx="90" ry="22" fill="#ff6fc0" opacity=".35"/><ellipse cx="200" cy="178" rx="90" ry="20" fill="#ffa0d8" opacity=".35"/>' +
+      '<g class="pfloat"><path d="M40,140 L52,70 L96,104 L124,50 L150,96 L176,50 L204,104 L248,70 L260,140Z" fill="url(#pg4)" stroke="#fff" stroke-width="3" stroke-opacity=".9"/>' +
+      '<rect x="38" y="136" width="224" height="26" rx="10" fill="url(#pg4)" stroke="#fff" stroke-width="3" stroke-opacity=".9"/>' +
+      '<g class="pheart" fill="#fff0f8" stroke="#ff3fa6" stroke-width="2">' + pHeartPath(150, 112, .55) + '</g>' +
+      '<g fill="#fff0f8" stroke="#ff3fa6" stroke-width="2"><circle cx="52" cy="66" r="8"/><circle cx="124" cy="46" r="8"/><circle cx="176" cy="46" r="8"/><circle cx="248" cy="66" r="8"/></g>' +
+      '<g fill="#ffd0ec" stroke="#ff3fa6" stroke-width="1.6"><circle cx="80" cy="149" r="6"/><circle cx="115" cy="149" r="6"/><circle cx="150" cy="149" r="6"/><circle cx="185" cy="149" r="6"/><circle cx="220" cy="149" r="6"/></g></g>' +
+      pKip(24, 90, 1, 0) + pKip(278, 100, .9, 1) + pKip(150, 20, .9, 1.5) + pKip(100, 20, .6, .7) + pCicek(30, 170, .8, 1) + pCicek(270, 170, .8, 2) + '</svg>';
+  }
+  function pLaurel() {
+    let y = '';
+    for (const yon of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const t = (-62 + k * 25) * Math.PI / 180;
+      const x = 75 + yon * 60 * Math.cos(t), yy = 72 + 62 * Math.sin(t);
+      const rot = (yon === 1 ? 90 + (-62 + k * 25) : 270 - (-62 + k * 25)) + yon * 38;
+      y += '<ellipse rx="13" ry="5.5" transform="translate(' + x.toFixed(1) + ',' + yy.toFixed(1) + ') rotate(' + (t * 180 / Math.PI + (yon === 1 ? 90 : 90)) + ') rotate(' + (yon * 35) + ')" fill="#ffb6e0" opacity=".92" stroke="#fff" stroke-width=".8"/>';
+    }
+    return '<svg viewBox="0 0 150 140" style="filter:drop-shadow(0 0 8px #ff6fc4)">' + y + '</svg>';
+  }
+  function pTac(altin) {
+    const c1 = altin ? '#ffd36a' : '#f1f3f8', c2 = altin ? '#e8a11d' : '#aeb4c4';
+    return '<svg viewBox="0 0 150 90"><defs><linearGradient id="ptc' + (altin ? 'a' : 'g') + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
+      '<path d="M14,78 L22,26 L52,54 L75,10 L98,54 L128,26 L136,78Z" fill="url(#ptc' + (altin ? 'a' : 'g') + ')" stroke="rgba(0,0,0,.35)" stroke-width="2"/>' +
+      '<rect x="12" y="74" width="126" height="10" rx="4" fill="url(#ptc' + (altin ? 'a' : 'g') + ')" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/>' +
+      '<circle cx="22" cy="24" r="5" fill="' + c1 + '"/><circle cx="75" cy="8" r="6" fill="' + c1 + '"/><circle cx="128" cy="24" r="5" fill="' + c1 + '"/><circle cx="75" cy="56" r="6" fill="#ff7fc8" stroke="#fff"/></svg>';
+  }
+  function pembeKur() {
+    const g = document.getElementById('pembe');
+    const n = Math.min(ADET, 5);
+    for (let i = 0; i < n; i++) {
+      const r = document.createElement('div');
+      r.className = 'prow'; r.style.top = PY[i] + 'px';
+      r.innerHTML = '<div class="pplate"></div><div class="pmot">' + pMotif(i) + '</div>' +
+        '<div class="prank">' + pLaurel() + '<b>' + (i + 1) + '.</b></div>' +
+        '<div class="pring" style="display:none"><img alt=""></div>' +
+        '<div class="pcrown" style="display:none">' + pTac(i === 0 || i === 2) + '</div>' +
+        '<div class="pname"></div><div class="pcnt">' + PKALP + '<span class="n"></span></div>';
+      g.appendChild(r);
+      PROW.push({ ring: r.querySelector('.pring'), crown: r.querySelector('.pcrown'), img: r.querySelector('img'), ad: r.querySelector('.pname'), n: r.querySelector('.n'), cnt: r.querySelector('.pcnt'), toplam: -1 });
+    }
+    pembeOlcek();
+  }
+  function pembeCiz(liste) {
+    if (!PROW.length) pembeKur();
+    PROW.forEach((r, i) => {
+      const k = liste[i];
+      if (!k) { r.ring.style.display = 'none'; r.crown.style.display = 'none'; r.ad.style.display = 'none'; r.cnt.style.display = 'none'; r.toplam = -1; return; }
+      r.ring.style.display = 'block'; r.crown.style.display = 'block'; r.ad.style.display = 'block'; r.cnt.style.display = 'flex';
+      const src = k.resim || bosResim;
+      if (r.img.dataset.kaynak !== src) { r.img.dataset.kaynak = src; r.img.src = src; r.img.onerror = () => { r.img.onerror = null; r.img.src = bosResim; }; }
+      const ad = (k.ad || '');
+      if (r.ad.textContent !== ad) r.ad.textContent = ad;
+      const t = Number(k.toplam) || 0;
+      if (t !== r.toplam) { const artti = r.toplam >= 0 && t > r.toplam; r.toplam = t; r.n.textContent = noktali(t); if (artti) popla(r.n); }
+    });
+  }
+  function ciz(liste) { cizKlasik(liste); gladCiz(liste); pembeCiz(liste); }
 
   const soket = (typeof io === 'function') ? io() : null;
   if (soket && !DEMO) {

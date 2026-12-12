@@ -998,7 +998,7 @@ app.post('/api/tts-dene', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
     'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt, begeni_logo AS logo FROM users WHERE token = ?'
