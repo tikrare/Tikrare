@@ -164,7 +164,7 @@ const depo = multer.diskStorage({
 });
 const yukle = multer({
   storage: depo,
-  limits: { fileSize: 100 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith('video/'))
 });
 

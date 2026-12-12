@@ -474,6 +474,9 @@
     const eksik = [];
     secilenler.forEach((s) => { if (!s.dosyalar.length) eksik.push(s.ad); });
     if (eksik.length) { alert('Şu hediyeler için video seçmedin: ' + eksik.join(', ')); return; }
+    const buyuk = [];
+    secilenler.forEach((s) => s.dosyalar.forEach((d) => { if (d.size > 50 * 1024 * 1024) buyuk.push(d.name); }));
+    if (buyuk.length) { alert('50 MB üstü video yüklenemez: ' + buyuk.join(', ')); return; }
     const bicim = document.getElementById('bicim').value;
     const hatalar = [];
     for (const [k, s] of Array.from(secilenler.entries())) {
@@ -488,19 +491,21 @@
     }
     secimiIsaretle();
     yukle();
-    if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 100 MB sınırı var).');
+    if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 50 MB sınırı var).');
   }
 
   async function kisiYukle() {
     const d = document.getElementById('kdosya').files[0];
     const k = document.getElementById('kisi').value.trim();
     if (!d || !k) { alert('İzleyici adı ve video seç.'); return; }
+    if (d.size > 50 * 1024 * 1024) { alert('Video 50 MB üstü, yüklenemez.'); return; }
     const f = new FormData();
     f.append('izleyici', k);
     f.append('tetik', document.getElementById('ktetik').value);
     f.append('bicim', document.getElementById('kbicim').value);
     f.append('video', d);
-    await fetch('/api/izleyici-video', { method: 'POST', body: f });
+    const rr = await fetch('/api/izleyici-video', { method: 'POST', body: f });
+    if (!rr.ok) alert('Yüklenemedi (video 50 MB sınırını aşmış olabilir).');
     document.getElementById('kisi').value = '';
     document.getElementById('kdosya').value = '';
     yukle();
