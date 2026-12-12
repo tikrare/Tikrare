@@ -11,7 +11,7 @@
   const cv = document.getElementById('c'), cx = cv.getContext('2d');
   let W = 0, H = 0, D = 1;
   function boyut() {
-    D = Math.min(2, window.devicePixelRatio || 1);
+    D = 1; // ağır ekran kartı yükünü önlemek için yüksek çözünürlük kullanılmaz
     W = innerWidth; H = innerHeight;
     cv.width = W * D; cv.height = H * D; cx.setTransform(D, 0, 0, D, 0, 0);
   }
@@ -59,32 +59,49 @@
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const s = ac.createBufferSource(); s.buffer = b; return s;
   }
-  function sesFiske() { // yükselirken ıslık + hışırtı
+  function sesFiske() { // yumuşak havalı "fışşş": süzülmüş gürültü, ıslık yok
     if (!acAl()) return; const t = ac.currentTime;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(1500, t + 1.1);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-    o.connect(g); g.connect(gur); o.start(t); o.stop(t + 1.2);
-    const n = gurultu(1.2), f = ac.createBiquadFilter(), ng = ac.createGain();
-    f.type = 'bandpass'; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(4000, t + 1.1); f.Q.value = 1.2;
-    ng.gain.setValueAtTime(0.18, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    const n = gurultu(1.3), f = ac.createBiquadFilter(), ng = ac.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3200, t + 1.1); f.Q.value = 0.7;
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.22, t + 0.25); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
     n.connect(f); f.connect(ng); ng.connect(gur); n.start(t);
-  }
-  function sesPatla() { // gümbürtü + çıtırtılar
-    if (!acAl()) return; const t = ac.currentTime;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6);
-    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-    o.connect(g); g.connect(gur); o.start(t); o.stop(t + 0.75);
-    const n = gurultu(0.8), f = ac.createBiquadFilter(), ng = ac.createGain();
-    f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.7);
-    ng.gain.setValueAtTime(0.8, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
-    n.connect(f); f.connect(ng); ng.connect(gur); n.start(t);
-    for (let k = 0; k < 22; k++) { // çıtırtı
-      const tt = t + 0.12 + Math.random() * 1.1, c = gurultu(0.04), cf = ac.createBiquadFilter(), cg = ac.createGain();
-      cf.type = 'highpass'; cf.frequency.value = 2500 + Math.random() * 3000;
-      cg.gain.setValueAtTime(0.25 * Math.random() + 0.05, tt); cg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.04);
+    for (let k = 0; k < 14; k++) { // fitil kıvılcımı
+      const tt = t + Math.random() * 1.0, c = gurultu(0.025), cf = ac.createBiquadFilter(), cg = ac.createGain();
+      cf.type = 'bandpass'; cf.frequency.value = 3000 + Math.random() * 3000;
+      cg.gain.setValueAtTime(0.07 + Math.random() * 0.06, tt); cg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.025);
       c.connect(cf); cf.connect(cg); cg.connect(gur); c.start(tt);
+    }
+  }
+  let yank = null;
+  function yankiBus() { // açık havada uzaktan gelen yankı
+    if (yank) return yank;
+    const g = ac.createGain(), d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
+    d.delayTime.value = 0.22; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1800;
+    g.connect(gur); g.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(gur);
+    return (yank = g);
+  }
+  function sesPatla() { // gerçek havai fişek: keskin "tak", derin gümbürtü, düşen kıvılcım çıtırtısı
+    if (!acAl()) return; const t = ac.currentTime, bus = yankiBus();
+    // 1) keskin çatlama
+    const c = gurultu(0.25), cf = ac.createBiquadFilter(), cg = ac.createGain();
+    cf.type = 'highpass'; cf.frequency.value = 900;
+    cg.gain.setValueAtTime(1.0, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    c.connect(cf); cf.connect(cg); cg.connect(bus); c.start(t);
+    // 2) derin gümbürtü (göğüste hissedilen)
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    og.gain.setValueAtTime(1.0, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+    o.connect(og); og.connect(bus); o.start(t); o.stop(t + 1.05);
+    const n = gurultu(1.4), nf = ac.createBiquadFilter(), ng = ac.createGain();
+    nf.type = 'lowpass'; nf.frequency.setValueAtTime(2200, t); nf.frequency.exponentialRampToValueAtTime(120, t + 1.2);
+    ng.gain.setValueAtTime(0.9, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(t);
+    // 3) düşen kıvılcımların çıtırtısı: başta sık, sonra seyrek
+    for (let k = 0; k < 90; k++) {
+      const u = Math.pow(Math.random(), 1.8), tt = t + 0.1 + u * 2.0, kc = gurultu(0.03), kf = ac.createBiquadFilter(), kg = ac.createGain();
+      kf.type = 'bandpass'; kf.frequency.value = 2000 + Math.random() * 5000; kf.Q.value = 0.8;
+      kg.gain.setValueAtTime((0.35 - u * 0.2) * (0.4 + Math.random() * 0.6), tt); kg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.03);
+      kc.connect(kf); kf.connect(kg); kg.connect(bus); kc.start(tt);
     }
   }
   function sesTopla() { // içe çekilme süpürmesi
@@ -129,7 +146,7 @@
     while (kuyruk.length && aktif.length < 5) ekle(kuyruk.shift());
   }
   function patlat(s) {
-    const n = 64, boy = s.kBoy;
+    const n = 36, boy = s.kBoy;
     s.parc = [];
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + rnd(-0.08, 0.08), hiz = rnd(120, 430) * (Math.min(W, H) / 700);
@@ -189,10 +206,9 @@
         if (u < 0.12) { cx.globalAlpha = 1 - u / 0.12; cx.strokeStyle = '#fff'; cx.lineWidth = 8; cx.beginPath(); cx.arc(s.x, s.cy, s.buyuk * (0.4 + u * 4), 0, 7); cx.stroke(); }
         cx.globalAlpha = a;
         const b = s.buyuk * pop, im = s.gift || s.yildiz;
-        cx.shadowColor = s.renk; cx.shadowBlur = 40;
+        
         cx.drawImage(im, s.x - b / 2, s.cy - b / 2, b, b);
-        cx.shadowBlur = 0;
-        yaziCiz(s, a);
+        
       }
       cx.restore();
       izCiz(s);
@@ -207,24 +223,19 @@
       const i = s.izler[k]; i.o -= 0.035; i.y += 1.5;
       if (i.o <= 0) { s.izler.splice(k, 1); continue; }
       cx.save(); cx.globalAlpha = i.o; cx.fillStyle = k % 2 ? '#ffd23f' : '#ff9f1c';
-      cx.shadowColor = '#ffb703'; cx.shadowBlur = 10;
+      
       cx.beginPath(); cx.arc(i.x + rnd(-6, 6), i.y, i.r * i.o, 0, 7); cx.fill(); cx.restore();
     }
   }
   function avatarCiz(s, x, y, a, olcek) {
     const r = s.avBoy / 2 * (olcek || 1);
-    cx.save(); cx.globalAlpha = a; cx.shadowColor = '#ffd23f'; cx.shadowBlur = 24;
-    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = '#222'; cx.fill(); cx.shadowBlur = 0;
+    cx.save(); cx.globalAlpha = a; 
+    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = '#222'; cx.fill(); 
     cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.clip();
     if (s.av) cx.drawImage(s.av, x - r, y - r, r * 2, r * 2);
     else { cx.fillStyle = s.renk; cx.fillRect(x - r, y - r, r * 2, r * 2); }
     cx.restore();
     cx.lineWidth = 4; cx.strokeStyle = '#ffd23f'; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.stroke();
-    const kad = s.v.kullanici ? '@' + s.v.kullanici : String(s.v.ad || '');
-    const fs = Math.max(16, s.avBoy * 0.26);
-    cx.font = '800 ' + fs + 'px Segoe UI,Arial,sans-serif'; cx.textAlign = 'center'; cx.lineJoin = 'round';
-    cx.lineWidth = 5; cx.strokeStyle = '#000b'; cx.strokeText(kad.slice(0, 24), x, y + r + fs * 1.2);
-    cx.fillStyle = '#fff'; cx.fillText(kad.slice(0, 24), x, y + r + fs * 1.2);
     cx.restore();
   }
   function yaziCiz(s, a) {
@@ -240,7 +251,9 @@
     }
     cx.restore();
   }
-  function dongu(now) { sirayi(); ciz(now); requestAnimationFrame(dongu); }
+  let sonKare = 0;
+  function dongu(now) { requestAnimationFrame(dongu); if (now - sonKare < 32) return; sonKare = now; sirayi(); if (aktif.length || kuyruk.length || kirli) { ciz(now); kirli = !!aktif.length; } }
+  let kirli = false;
   requestAnimationFrame(dongu);
 
   function olay(v) { if (kuyruk.length < 20) kuyruk.push(v); }
