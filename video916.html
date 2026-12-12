@@ -38,11 +38,40 @@
     const o = sira.shift();
     rozetGoster(o);
     v.src = o.dosya;
-    v.style.display = 'block';
+    v.preload = 'auto';
     v.muted = false;
-    v.play().catch(() => { v.muted = true; v.play(); });
+    kur();
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   }
 
+  // Video yalnızca gerçekten oynamaya başlayınca görünür; takılırsa atlanır
+  let bekci = null, ilerleme = 0;
+  function kur() {
+    clearTimeout(bekci); ilerleme = Date.now();
+    v.style.display = 'none';
+    document.getElementById('rozet').style.visibility = 'hidden';
+    bekci = setTimeout(kontrol, 6000);
+  }
+  function kontrol() {
+    if (!oynuyor) return;
+    // 6 sn içinde hiç ilerlemediyse (çözülemeyen codec, takılma) videoyu bırak
+    if (Date.now() - ilerleme > 5500) { bitir(); return; }
+    // Ses ilerliyor ama görüntü karesi çözülmüyorsa (ör. H.265) dondurmadan kaldır
+    try {
+      const q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+      if (q && v.currentTime > 2 && q.totalVideoFrames - q.droppedVideoFrames < 3) { bitir(); return; }
+    } catch (e) {}
+    bekci = setTimeout(kontrol, 3000);
+  }
+  v.addEventListener('playing', () => {
+    ilerleme = Date.now(); v.style.display = 'block';
+    document.getElementById('rozet').style.visibility = 'visible';
+  });
+  v.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
+  v.addEventListener('loadedmetadata', () => {
+    // Ne olursa olsun, süre + 4 sn sonra ekrandan kaldır
+    if (isFinite(v.duration)) { clearTimeout(v._son); v._son = setTimeout(bitir, (v.duration + 4) * 1000); }
+  });
   v.addEventListener('ended', bitir);
   v.addEventListener('error', bitir);
   function rozetGoster(o) {
@@ -53,6 +82,8 @@
     r.style.display = 'flex';
   }
   function bitir() {
+    clearTimeout(bekci); clearTimeout(v._son);
+    v.pause();
     document.getElementById('rozet').style.display = 'none';
     v.style.display = 'none';
     v.removeAttribute('src');
