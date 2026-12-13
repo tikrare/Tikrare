@@ -79,30 +79,37 @@ BOSSU</div>
     sahne.querySelectorAll('#medya').forEach((x) => x.remove());
   }
 
-  // TikTok efekt videoları iki parçalıdır: bir yarısı renkli görüntü, öbür yarısı şeffaflık maskesi.
-  // Hangi yarının maske olduğunu ilk kareden anlarız: maske gri tonludur (renk doygunluğu yok).
-  function duzenBul(m) {
+  // TikTok efekt videoları iki parçalıdır: bir yarısı renkli görüntü, öbür yarısı şeffaflık maskesi (gri tonlu).
+  // Video dikey de olabilir (örn. konfeti: iki dikey parça yan yana), bu yüzden en/boy oranına değil içeriğe bakılır.
+  // Döndürür: { renk, maske } ya da henüz karar verilemediyse null.
+  function duzenBul(m, zorla) {
     const w = m.videoWidth, h = m.videoHeight;
-    let yon = '';
-    if (w >= h * 1.5) yon = 'yan'; else if (h >= w * 1.5) yon = 'ust';
-    if (!yon) return { renk: [0, 0, 1, 1], maske: null };
-    let ilkGri = false;
+    const A_yan = [0, 0, 0.5, 1], B_yan = [0.5, 0, 0.5, 1], A_ust = [0, 0, 1, 0.5], B_ust = [0, 0.5, 1, 0.5];
+    const tahmin = () => (w > h ? { renk: A_yan, maske: B_yan } : (h >= w * 1.5 ? { renk: A_ust, maske: B_ust } : { renk: [0, 0, 1, 1], maske: null }));
+    let d;
     try {
-      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0, 64, 64);
-      const d = g.getImageData(0, 0, 64, 64).data;
-      let s1 = 0, s2 = 0;
-      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-        const i = (y * 64 + x) * 4, r = d[i], gg = d[i + 1], bb = d[i + 2];
-        const doy = Math.max(r, gg, bb) - Math.min(r, gg, bb);
-        const ilk = yon === 'yan' ? x < 32 : y < 32;
-        if (ilk) s1 += doy; else s2 += doy;
-      }
-      ilkGri = s1 < s2;
-    } catch (e) { ilkGri = false; }
-    const A = yon === 'yan' ? [0, 0, 0.5, 1] : [0, 0, 1, 0.5];
-    const B = yon === 'yan' ? [0.5, 0, 0.5, 1] : [0, 0.5, 1, 0.5];
-    return ilkGri ? { renk: B, maske: A } : { renk: A, maske: B };
+      const c = duzenBul.c || (duzenBul.c = document.createElement('canvas')); c.width = 64; c.height = 64;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 64, 64); g.drawImage(m, 0, 0, 64, 64);
+      d = g.getImageData(0, 0, 64, 64).data;
+    } catch (e) { return zorla ? tahmin() : null; }   // pikseller okunamıyor (izinsiz adres)
+    // dört yarı için: doygunluk (renk) ve parlaklık toplamı
+    const t = { sol: [0, 0], sag: [0, 0], ust: [0, 0], alt: [0, 0] };
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const i = (y * 64 + x) * 4, r = d[i], gg = d[i + 1], bb = d[i + 2];
+      const doy = Math.max(r, gg, bb) - Math.min(r, gg, bb), par = r + gg + bb;
+      const a = x < 32 ? t.sol : t.sag; a[0] += doy; a[1] += par;
+      const b2 = y < 32 ? t.ust : t.alt; b2[0] += doy; b2[1] += par;
+    }
+    const karar = (p, q, P, Q) => {
+      // p ve q aynı içeriğin iki kopyası: ikisi de parlak olmalı, biri renkli (doygun), öbürü gri
+      if (p[1] < 2000 || q[1] < 2000) return null;
+      if (p[0] > q[0] * 2.2 && p[0] > 300) return { renk: P, maske: Q };
+      if (q[0] > p[0] * 2.2 && q[0] > 300) return { renk: Q, maske: P };
+      return null;
+    };
+    const yan = karar(t.sol, t.sag, A_yan, B_yan), ust = karar(t.ust, t.alt, A_ust, B_ust);
+    if (yan && ust) return w >= h ? yan : ust;
+    return yan || ust || (zorla ? tahmin() : null);
   }
 
   function tuvalKur(m, duzen, kip) {
@@ -127,7 +134,7 @@ BOSSU</div>
     }
     const vs = 'attribute vec2 p; varying vec2 u; void main(){ u = vec2((p.x+1.0)/2.0, (1.0-p.y)/2.0); gl_Position = vec4(p,0.0,1.0); }';
     const fs = 'precision mediump float; varying vec2 u; uniform sampler2D t; uniform vec4 cr; uniform vec4 ar; uniform float mk;' +
-      'void main(){ vec3 c = texture2D(t, cr.xy + u*cr.zw).rgb; float a = mk > 0.5 ? texture2D(t, ar.xy + u*ar.zw).r : 1.0; gl_FragColor = vec4(c, a); }';
+      'void main(){ vec3 c = texture2D(t, cr.xy + u*cr.zw).rgb; float a = mk > 0.5 ? smoothstep(0.06, 0.9, texture2D(t, ar.xy + u*ar.zw).r) : 1.0; gl_FragColor = vec4(c, a); }';
     const sh = (tip, kod) => { const x = gl.createShader(tip); gl.shaderSource(x, kod); gl.compileShader(x); return x; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
     gl.linkProgram(pr); gl.useProgram(pr);
@@ -140,6 +147,7 @@ BOSSU</div>
     gl.uniform4fv(gl.getUniformLocation(pr, 'cr'), duzen.renk);
     gl.uniform4fv(gl.getUniformLocation(pr, 'ar'), duzen.maske || [0, 0, 1, 1]);
     gl.uniform1f(gl.getUniformLocation(pr, 'mk'), duzen.maske ? 1 : 0);
+    if (!duzen.maske) tv.style.mixBlendMode = 'screen';   // maske yoksa siyah zemini gizle
     return () => {
       gl.viewport(0, 0, tv.width, tv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); } catch (e) { m.dispatchEvent(new Event('error')); return; }
@@ -172,9 +180,17 @@ BOSSU</div>
       m.addEventListener('playing', () => {
         oynadi = true; ilerleme = Date.now();
         if (ciz) return;
-        ciz = tuvalKur(m, duzenBul(m), yol === 'kirp' ? '2d' : 'gl');
-        const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
-        dongu();
+        // Parçaların yerini görüntüden çıkar: içerik belirene kadar birkaç kare bekle (en fazla 2,5 sn)
+        const bas = Date.now();
+        const bul = () => {
+          if (aktif !== m || ciz) return;
+          const dz = duzenBul(m, yol === 'kirp' || Date.now() - bas > 2500);
+          if (!dz) { cizim = requestAnimationFrame(bul); return; }
+          ciz = tuvalKur(m, dz, yol === 'kirp' ? '2d' : 'gl');
+          const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
+          dongu();
+        };
+        bul();
       });
       const kaynak = yol === 'gl' ? Promise.race([indir(adres), new Promise((_, r) => setTimeout(r, 20000))]).catch(() => adres) : Promise.resolve(adres);
       kaynak.then((k) => {
