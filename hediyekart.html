@@ -86,10 +86,10 @@
     return ilkGri ? { renk: B, maske: A } : { renk: A, maske: B };
   }
 
-  function tuvalKur(m, duzen) {
+  function tuvalKur(m, duzen, kip) {
     const tv = document.createElement('canvas'); tv.id = 'medya';
     sahne.appendChild(tv);
-    const gl = tv.getContext('webgl', { premultipliedAlpha: false, alpha: true });
+    const gl = kip === '2d' ? null : tv.getContext('webgl', { premultipliedAlpha: false, alpha: true });
     const oran = (m.videoWidth * duzen.renk[2]) / (m.videoHeight * duzen.renk[3]);
     function boyutla() {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -100,6 +100,8 @@
     }
     boyutla(); window.addEventListener('resize', boyutla);
     if (!gl) {
+      // Maske kullanılamıyorsa siyah arka planı "ekran" karışımıyla gizle
+      tv.style.mixBlendMode = 'screen'; tv.style.filter = 'none';
       const g = tv.getContext('2d');
       return () => { g.clearRect(0, 0, tv.width, tv.height); const r = duzen.renk;
         g.drawImage(m, r[0] * m.videoWidth, r[1] * m.videoHeight, r[2] * m.videoWidth, r[3] * m.videoHeight, 0, 0, tv.width, tv.height); };
@@ -126,41 +128,56 @@
     };
   }
 
+  // Efekt videosu sırayla şu yollarla denenir; biri tutmazsa bir sonrakine geçilir, en son resim gösterilir:
+  // 1) kendi sunucumuz üzerinden (şeffaf)  2) doğrudan TikTok'tan, izinli (şeffaf)  3) doğrudan TikTok'tan (şeffaflıksız, tek parça)
   function videoOynat(adres, yedek) {
-    const m = document.createElement('video');
-    m.muted = true; m.loop = true; m.playsInline = true; m.preload = 'auto';
-    // Video kendisi görünmez; tuvale çizilir
-    m.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;top:0';
-    aktif = m; sahne.appendChild(m);
-    let hata = 0, ciz = null;
-    const vazgec = () => { if (aktif !== m) return; videoDurdur(); yedek(); };
-    m.addEventListener('error', vazgec);
-    m.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
-    m.addEventListener('playing', () => {
-      ilerleme = Date.now();
-      if (ciz) return;
-      ciz = tuvalKur(m, duzenBul(m));
-      const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
-      dongu();
-    });
-    // TikTok adresleri sunucumuzdan geçer (şeffaflık çizimi için aynı kaynak gerekir)
-    const yol = /^https?:\/\//.test(adres) ? '/efekt?u=' + encodeURIComponent(adres) : adres;
-    Promise.race([indir(yol), new Promise((_, r) => setTimeout(r, 20000))]).catch(() => yol).then((kaynak) => {
-      if (aktif !== m) return;
-      m.src = kaynak;
-      const p = m.play(); if (p && p.catch) p.catch(() => {});
-      ilerleme = Date.now();
-      // Bekçi: 3 sn ilerlemezse videoyu baştan başlat; 3 kez olursa resme dön
-      bekci = setInterval(() => {
+    const uzak = /^https?:\/\//.test(adres);
+    const yollar = uzak
+      ? [{ src: '/efekt?u=' + encodeURIComponent(adres), indir: true, cors: false, kip: 'gl' },
+         { src: adres, indir: false, cors: true, kip: 'gl' },
+         { src: adres, indir: false, cors: false, kip: '2d' }]
+      : [{ src: adres, indir: true, cors: false, kip: 'gl' }];
+    let sira = 0;
+    const dene = () => {
+      if (sira >= yollar.length) { videoDurdur(); yedek(); return; }
+      const y = yollar[sira++];
+      videoDurdur();
+      const m = document.createElement('video');
+      m.muted = true; m.loop = true; m.playsInline = true; m.preload = 'auto';
+      if (y.cors) m.crossOrigin = 'anonymous';
+      m.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;top:0';
+      aktif = m; sahne.appendChild(m);
+      let hata = 0, ciz = null, oynadi = false;
+      const sonraki = () => { if (aktif !== m) return; console.log('efekt yolu olmadi:', sira); dene(); };
+      m.addEventListener('error', sonraki);
+      m.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
+      m.addEventListener('playing', () => {
+        ilerleme = Date.now(); oynadi = true;
+        if (ciz) return;
+        ciz = tuvalKur(m, duzenBul(m), y.kip);
+        const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
+        dongu();
+      });
+      const kaynakAl = y.indir ? Promise.race([indir(y.src), new Promise((_, r) => setTimeout(r, 20000))]) : Promise.resolve(y.src);
+      kaynakAl.then((kaynak) => {
         if (aktif !== m) return;
-        if (Date.now() - ilerleme > 3000) {
-          hata++;
-          if (hata > 3) { vazgec(); return; }
-          try { m.currentTime = 0; m.play().catch(() => {}); } catch (e) {}
-          ilerleme = Date.now();
-        }
-      }, 1000);
-    });
+        m.src = kaynak;
+        const p = m.play(); if (p && p.catch) p.catch(() => {});
+        ilerleme = Date.now();
+        bekci = setInterval(() => {
+          if (aktif !== m) return;
+          const bekleme = Date.now() - ilerleme;
+          if (!oynadi && bekleme > 8000) { sonraki(); return; }   // hiç başlamadıysa bu yolu bırak
+          if (oynadi && bekleme > 3000) {
+            hata++;
+            if (hata > 3) { sonraki(); return; }
+            try { m.currentTime = 0; m.play().catch(() => {}); } catch (e) {}
+            ilerleme = Date.now();
+          }
+        }, 1000);
+      }, sonraki);
+    };
+    dene();
   }
   function goster(v) {
     if (!v) { videoDurdur(); sonImza = ''; kart.classList.remove('goster'); return; }
