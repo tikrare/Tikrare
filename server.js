@@ -1202,7 +1202,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-12-fisek';
+const SURUM = '2026-12-13-efekt3';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -1311,6 +1311,31 @@ app.get('/api/video-liste/:token', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(a.concat(b).map((v) => ({ dosya: '/uploads/' + v.file_name, bicim: v.format })));
 });
+// TikTok efekt videolarını kendi adresimizden geçir (tarayıcı şeffaflığı çizebilsin diye aynı kaynaktan gelmeli)
+const EFEKT_ALAN = /(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|ibyteimg\.com|byteimg\.com|ibytedtos\.com|tiktokv\.com|tiktokv\.us|muscdn\.com|bytecdn\.cn|akamaized\.net|tiktok\.com)$/i;
+const efektOnbellek = new Map();   // adres -> { tip, veri } (son 40 efekt)
+app.get('/efekt', async (req, res) => {
+  let adres;
+  try { adres = new URL(String(req.query.u || '')); } catch (e) { return res.status(400).end(); }
+  if (adres.protocol !== 'https:' || !EFEKT_ALAN.test(adres.hostname)) return res.status(403).end();
+  const anahtar = adres.toString();
+  try {
+    let k = efektOnbellek.get(anahtar);
+    if (!k) {
+      const r = await fetch(anahtar, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' } });
+      if (!r.ok) return res.status(502).end();
+      const veri = Buffer.from(await r.arrayBuffer());
+      if (veri.length > 40 * 1024 * 1024) return res.status(413).end();
+      k = { tip: r.headers.get('content-type') || 'video/mp4', veri };
+      efektOnbellek.set(anahtar, k);
+      if (efektOnbellek.size > 40) efektOnbellek.delete(efektOnbellek.keys().next().value);
+    }
+    res.set('Content-Type', k.tip);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(k.veri);
+  } catch (e) { res.status(502).end(); }
+});
+
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.get('/panel.html', dugmeliSayfa('panel.html'));
 app.get('/videolar', sayfa('videolar.html'));
