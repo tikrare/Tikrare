@@ -303,6 +303,17 @@ function animAdresi(ham) {
   return { url: '', tur: '', liste: l };
 }
 
+// Kullanıcının bu hediye için yüklediği videonun adresi (yoksa boş)
+function yukluVideo(token, hediyeAdi) {
+  try {
+    if (!hediyeAdi) return '';
+    const k = db.prepare('SELECT id FROM users WHERE token = ?').get(token);
+    if (!k) return '';
+    const v = db.prepare('SELECT file_name FROM gift_videos WHERE user_id = ? AND lower(gift_name) = lower(?) ORDER BY id LIMIT 1').get(k.id, String(hediyeAdi).trim());
+    return v ? '/uploads/' + v.file_name : '';
+  } catch (e) { return ''; }
+}
+
 function enBuyukGuncelle(token, veri, deger, hediyeResim, anim) {
   if (!(deger > 0)) return;
   const mevcut = enBuyukler[token];
@@ -311,7 +322,8 @@ function enBuyukGuncelle(token, veri, deger, hediyeResim, anim) {
   enBuyukler[token] = {
     kimlik: veri.kimlik, ad: veri.nickname, resim: veri.profilePictureUrl || '',
     hediye: veri.giftName || '', hediyeResim: hediyeResim || '', deger,
-    anim: (anim && anim.url) || '', animTur: (anim && anim.tur) || ''
+    anim: (anim && anim.url) || '', animTur: (anim && anim.tur) || '',
+    video: yukluVideo(token, veri.giftName)
   };
   io.to(token).emit('en-buyuk', enBuyukler[token]);
 }
