@@ -777,7 +777,8 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
         console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| zip:', anim.zip || '-', '| videolar:', JSON.stringify(anim.videolar || []).slice(0, 1500), '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 160)).join(' ; '));
       }
-      if (!anim.url && anim.zip) {
+      // Paket (.zip) varsa onun içindeki video tercih edilir: tarayıcıda sorunsuz oynar ve kendi sunucumuzdan gelir
+      if (anim.zip) {
         const hz = animSonuc[anim.zip];
         if (hz && hz !== 'bekliyor') { anim.url = hz.url; anim.tur = hz.tur; }
         else if (hz === undefined) {
@@ -1202,7 +1203,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-13-efekt3';
+const SURUM = '2026-12-13-efekt5';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -1317,13 +1318,18 @@ const efektOnbellek = new Map();   // adres -> { tip, veri } (son 40 efekt)
 app.get('/efekt', async (req, res) => {
   let adres;
   try { adres = new URL(String(req.query.u || '')); } catch (e) { return res.status(400).end(); }
-  if (adres.protocol !== 'https:' || !EFEKT_ALAN.test(adres.hostname)) return res.status(403).end();
+  // TikTok/ByteDance alanları ya da (IP olmayan) herhangi bir https adresi; yalnızca video/resim içerik kabul edilir
+  if (adres.protocol !== 'https:' || /^[\d.:\[\]]+$/.test(adres.hostname) || /^(localhost|.*\.internal|.*\.local)$/i.test(adres.hostname)) return res.status(403).end();
   const anahtar = adres.toString();
   try {
     let k = efektOnbellek.get(anahtar);
     if (!k) {
-      const r = await fetch(anahtar, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' } });
-      if (!r.ok) return res.status(502).end();
+      const r = await fetch(anahtar, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Referer': 'https://www.tiktok.com/' } });
+      const tipKontrol = r.headers.get('content-type') || '';
+      if (!r.ok || (tipKontrol && !/video|image|octet-stream|mp4/i.test(tipKontrol))) {
+        console.log('efekt aktarilamadi:', adres.hostname, r.status, tipKontrol);
+        return res.status(502).end();
+      }
       const veri = Buffer.from(await r.arrayBuffer());
       if (veri.length > 40 * 1024 * 1024) return res.status(413).end();
       k = { tip: r.headers.get('content-type') || 'video/mp4', veri };
@@ -1333,7 +1339,7 @@ app.get('/efekt', async (req, res) => {
     res.set('Content-Type', k.tip);
     res.set('Cache-Control', 'public, max-age=86400');
     res.send(k.veri);
-  } catch (e) { res.status(502).end(); }
+  } catch (e) { console.log('efekt aktarma hatasi:', adres.hostname, e && e.message); res.status(502).end(); }
 });
 
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));

@@ -1,37 +1,46 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>Hediye kartı</title>
 <style>
-  :root { --u: min(calc(100vw / 600), calc(100vh / 760)); }
-  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
-  #kart { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 560); height: calc(var(--u) * 700); transform: translate(-50%, -50%) scale(.6); opacity: 0;
-    transition: transform .6s cubic-bezier(.2,1.3,.4,1), opacity .4s; border-radius: calc(var(--u) * 36); overflow: hidden;
-    background: radial-gradient(circle at 50% 35%, #29395c 0%, #101626 70%); box-shadow: 0 0 calc(var(--u) * 40) rgba(255,200,80,.35), inset 0 0 0 calc(var(--u) * 4) rgba(255,214,102,.7); }
+  :root { --u: min(calc(100vw / 640), calc(100vh / 660)); }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif; }
+  #kart { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 600); height: calc(var(--u) * 620);
+    transform: translate(-50%, -50%) scale(.85); opacity: 0; transition: transform .6s cubic-bezier(.2,1.3,.4,1), opacity .45s;
+    border-radius: calc(var(--u) * 46); overflow: hidden; box-sizing: border-box;
+    border: calc(var(--u) * 4) solid rgba(178, 140, 255, .75);
+    background: radial-gradient(ellipse at 30% 75%, #3a1466 0%, #22093f 45%, #12041f 100%);
+    box-shadow: 0 0 calc(var(--u) * 30) rgba(160, 110, 255, .35); }
   #kart.goster { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  #sahne { position: absolute; inset: 0 0 calc(var(--u) * 150) 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #sahne::before { content: ''; position: absolute; width: 140%; height: 140%; left: -20%; top: -20%;
-    background: repeating-conic-gradient(from 0deg, rgba(255,226,140,.16) 0 8deg, transparent 8deg 20deg); animation: don 22s linear infinite; mask-image: radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); }
-  @keyframes don { to { transform: rotate(360deg); } }
-  #medya { position: relative; width: 100%; height: 100%; object-fit: contain; flex: none; filter: drop-shadow(0 0 calc(var(--u) * 18) rgba(255,210,90,.55)); }
+  #yildizlar { position: absolute; inset: 0; pointer-events: none; }
+  .yildiz { position: absolute; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 calc(var(--u) * 8) #ffd36b; animation: parla 2.4s ease-in-out infinite; }
+  @keyframes parla { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+  #baslik { position: absolute; left: calc(var(--u) * 44); top: calc(var(--u) * 56); color: #dcc8ff; font-weight: 900;
+    font-size: calc(var(--u) * 50); line-height: 1.05; letter-spacing: calc(var(--u) * 2); text-shadow: 0 0 calc(var(--u) * 14) rgba(170, 120, 255, .6); white-space: pre-line; }
+  #sahne { position: absolute; left: calc(var(--u) * -10); bottom: calc(var(--u) * -20); width: calc(var(--u) * 430); height: calc(var(--u) * 430);
+    display: flex; align-items: flex-end; justify-content: center; }
+  #medya { position: relative; width: 100%; height: 100%; object-fit: contain; flex: none; filter: drop-shadow(0 0 calc(var(--u) * 16) rgba(255, 200, 90, .45)); }
   #medya.dur { animation: sal 2.6s ease-in-out infinite; }
-  @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -14)) scale(1.06); } }
-  #alt { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 170); background: linear-gradient(to top, rgba(6,9,18,.96) 55%, rgba(6,9,18,0));
-    display: flex; align-items: center; gap: calc(var(--u) * 22); padding: calc(var(--u) * 34) calc(var(--u) * 34) calc(var(--u) * 26); box-sizing: border-box; }
-  #av { flex: none; width: calc(var(--u) * 112); height: calc(var(--u) * 112); border-radius: 50%; overflow: hidden; box-sizing: border-box; border: calc(var(--u) * 6) solid #ffd666;
-    box-shadow: 0 0 calc(var(--u) * 16) rgba(255,214,102,.8); background: #222; display: flex; align-items: center; justify-content: center; color: #ffd666; font-weight: 800; font-size: calc(var(--u) * 50); }
+  @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -12)) scale(1.05); } }
+  #sag { position: absolute; right: calc(var(--u) * 30); top: calc(var(--u) * 40); width: calc(var(--u) * 260); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 18); }
+  #av { width: calc(var(--u) * 240); height: calc(var(--u) * 240); border-radius: 50%; overflow: hidden; box-sizing: border-box;
+    border: calc(var(--u) * 7) solid #b28cff; box-shadow: 0 0 calc(var(--u) * 22) rgba(178, 140, 255, .7); background: #2a1048;
+    display: flex; align-items: center; justify-content: center; color: #dcc8ff; font-weight: 900; font-size: calc(var(--u) * 100); }
   #av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #ad { color: #fff; font-weight: 800; font-size: calc(var(--u) * 46); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 6px #000; }
-  #bil { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 10); }
-  #sayi { align-self: flex-start; display: inline-flex; align-items: center; gap: calc(var(--u) * 10); background: rgba(255,255,255,.12); border: calc(var(--u) * 2) solid rgba(255,214,102,.6);
-    border-radius: 999px; padding: calc(var(--u) * 4) calc(var(--u) * 18) calc(var(--u) * 4) calc(var(--u) * 8); color: #ffe9a8; font-weight: 800; font-size: calc(var(--u) * 36); }
-  #sayi svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+  #bil { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 16); max-width: 100%; }
+  #ad { color: #fff; font-weight: 900; font-size: calc(var(--u) * 46); line-height: 1.1; max-width: calc(var(--u) * 300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px #000; }
+  #sayi { display: inline-flex; align-items: center; gap: calc(var(--u) * 12); background: rgba(20, 6, 36, .85); border: calc(var(--u) * 3) solid rgba(178, 140, 255, .7);
+    border-radius: 999px; padding: calc(var(--u) * 6) calc(var(--u) * 26) calc(var(--u) * 6) calc(var(--u) * 8); color: #ffd84d; font-weight: 900; font-size: calc(var(--u) * 44); }
+  #sayi svg { width: calc(var(--u) * 50); height: calc(var(--u) * 50); }
   body.sayigizli #sayi { display: none; }
 </style></head><body>
 <div id="kart">
+  <div id="yildizlar"></div>
+  <div id="baslik">YAYININ
+BOSSU</div>
   <div id="sahne"></div>
-  <div id="alt">
+  <div id="sag">
     <div id="av"></div>
     <div id="bil"><div id="ad"></div>
-      <div id="sayi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffc933" stroke="#b87900" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#e29a00" stroke-width="2"/></svg><span id="say">0</span></div></div>
+      <div id="sayi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffc933" stroke="#b87900" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="#f2a900"/><path d="M13.2 6.5v6.6a2.3 2.3 0 1 1-2.3-2.3" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round"/><path d="M13.2 6.5c.3 1.5 1.4 2.4 2.9 2.5" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round"/></svg><span id="say">0</span></div></div>
   </div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -40,6 +49,16 @@
   const Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1';
   const token = location.pathname.split('/').pop();
   if (Q.get('sayi') === '0') document.body.classList.add('sayigizli');
+  if (Q.get('baslik')) document.getElementById('baslik').textContent = Q.get('baslik').replace(/\|/g, '\n');
+  (function () {   // parlayan yıldızlar
+    const y = document.getElementById('yildizlar');
+    for (let i = 0; i < 26; i++) {
+      const d = document.createElement('div'); d.className = 'yildiz';
+      const r = 2 + Math.random() * 4;
+      d.style.cssText = 'left:' + (Math.random() * 62) + '%;top:' + (32 + Math.random() * 64) + '%;width:calc(var(--u)*' + r + ');height:calc(var(--u)*' + r + ');animation-delay:' + (Math.random() * 2.4).toFixed(2) + 's;animation-duration:' + (1.6 + Math.random() * 2).toFixed(2) + 's';
+      y.appendChild(d);
+    }
+  })();
   const kart = document.getElementById('kart'), sahne = document.getElementById('sahne'), av = document.getElementById('av');
   function img(url, onerr) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.onerror = onerr || (() => {}); i.src = url; return i; }
   // ---- Video: önce tamamen belleğe indirilir, sonra oynatılır (akıtırken donmasın diye) ----
@@ -123,51 +142,50 @@
     gl.uniform1f(gl.getUniformLocation(pr, 'mk'), duzen.maske ? 1 : 0);
     return () => {
       gl.viewport(0, 0, tv.width, tv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); } catch (e) { return; }
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); } catch (e) { m.dispatchEvent(new Event('error')); return; }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
   }
 
-  // Efekt videosu sırayla şu yollarla denenir; biri tutmazsa bir sonrakine geçilir, en son resim gösterilir:
-  // 1) kendi sunucumuz üzerinden (şeffaf)  2) doğrudan TikTok'tan, izinli (şeffaf)  3) doğrudan TikTok'tan (şeffaflıksız, tek parça)
+  // Efekt videosu: TikTok yan yana iki parça gönderir (renkli görüntü + şeffaflık maskesi).
+  // 1. yol: iki parça birleştirilir -> tek hediye, arka planı tamamen şeffaf (kartın üstünde süzülür).
+  //    Sunucunun açtığı paket (/uploads/anim/...) ve izin veren TikTok adresleri bu yolla oynar.
+  // 2. yol: izin vermeyen TikTok adresi -> yalnızca renkli parça gösterilir, siyah zemin karışımla gizlenir.
+  // Video hiç açılmazsa hediyenin resmi gösterilir.
   function videoOynat(adres, yedek) {
     const uzak = /^https?:\/\//.test(adres);
-    const yollar = uzak
-      ? [{ src: '/efekt?u=' + encodeURIComponent(adres), indir: true, cors: false, kip: 'gl' },
-         { src: adres, indir: false, cors: true, kip: 'gl' },
-         { src: adres, indir: false, cors: false, kip: '2d' }]
-      : [{ src: adres, indir: true, cors: false, kip: 'gl' }];
+    const yollar = uzak ? ['gl-izinli', 'kirp'] : ['gl'];
     let sira = 0;
     const dene = () => {
       if (sira >= yollar.length) { videoDurdur(); yedek(); return; }
-      const y = yollar[sira++];
+      const yol = yollar[sira++];
       videoDurdur();
       const m = document.createElement('video');
-      m.muted = true; m.loop = true; m.playsInline = true; m.preload = 'auto';
-      if (y.cors) m.crossOrigin = 'anonymous';
+      m.muted = true; m.loop = true; m.playsInline = true; m.autoplay = true; m.preload = 'auto';
+      if (yol === 'gl-izinli') m.crossOrigin = 'anonymous';
       m.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;top:0';
       aktif = m; sahne.appendChild(m);
-      let hata = 0, ciz = null, oynadi = false;
-      const sonraki = () => { if (aktif !== m) return; console.log('efekt yolu olmadi:', sira); dene(); };
+      let hata = 0, oynadi = false, ciz = null;
+      const sonraki = () => { if (aktif !== m) return; dene(); };
       m.addEventListener('error', sonraki);
       m.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
       m.addEventListener('playing', () => {
-        ilerleme = Date.now(); oynadi = true;
+        oynadi = true; ilerleme = Date.now();
         if (ciz) return;
-        ciz = tuvalKur(m, duzenBul(m), y.kip);
+        ciz = tuvalKur(m, duzenBul(m), yol === 'kirp' ? '2d' : 'gl');
         const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
         dongu();
       });
-      const kaynakAl = y.indir ? Promise.race([indir(y.src), new Promise((_, r) => setTimeout(r, 20000))]) : Promise.resolve(y.src);
-      kaynakAl.then((kaynak) => {
+      const kaynak = yol === 'gl' ? Promise.race([indir(adres), new Promise((_, r) => setTimeout(r, 20000))]).catch(() => adres) : Promise.resolve(adres);
+      kaynak.then((k) => {
         if (aktif !== m) return;
-        m.src = kaynak;
+        m.src = k;
         const p = m.play(); if (p && p.catch) p.catch(() => {});
         ilerleme = Date.now();
         bekci = setInterval(() => {
           if (aktif !== m) return;
           const bekleme = Date.now() - ilerleme;
-          if (!oynadi && bekleme > 8000) { sonraki(); return; }   // hiç başlamadıysa bu yolu bırak
+          if (!oynadi && bekleme > 10000) { sonraki(); return; }
           if (oynadi && bekleme > 3000) {
             hata++;
             if (hata > 3) { sonraki(); return; }
@@ -175,7 +193,7 @@
             ilerleme = Date.now();
           }
         }, 1000);
-      }, sonraki);
+      });
     };
     dene();
   }
