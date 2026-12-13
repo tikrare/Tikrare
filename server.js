@@ -574,6 +574,7 @@ function hediyeKatalogu() {
   return Object.values(harita).sort((a, b) => (a.jeton - b.jeton) || a.ad.localeCompare(b.ad));
 }
 
+const taniSay = {};
 const sonOlaylar = {};   // token -> son gelen ham olaylar (kontrol sayfası için)
 function sade(x, derinlik) {
   if (x === null || x === undefined) return x;
@@ -777,8 +778,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
         console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| zip:', anim.zip || '-', '| videolar:', JSON.stringify(anim.videolar || []).slice(0, 1500), '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 160)).join(' ; '));
       }
-      // Paket (.zip) varsa onun içindeki video tercih edilir: tarayıcıda sorunsuz oynar ve kendi sunucumuzdan gelir
-      if (anim.zip) {
+      if (!anim.url && anim.zip) {
         const hz = animSonuc[anim.zip];
         if (hz && hz !== 'bekliyor') { anim.url = hz.url; anim.tur = hz.tur; }
         else if (hz === undefined) {
@@ -930,7 +930,18 @@ app.post('/api/kopru', express.json({ limit: '5mb' }), (req, res) => {
   if (!c) return res.status(500).json({ hata: 'kurulamadı' });
   durumlar[token] = { durum: 'bagli', mesaj: 'Bilgisayar köprüsü üzerinden bağlı.' };
   (Array.isArray(olaylar) ? olaylar : []).forEach((o) => {
-    if (o && ['gift', 'like', 'member', 'chat', 'streamEnd'].includes(o.olay)) {
+    if (o && o.olay === 'tani' && o.veri) {
+      try {
+        const ad = String(o.veri.ad || '?');
+        const metin = JSON.stringify(sade(o.veri.veri, 0)) || '';
+        kaydet(token, 'tani:' + ad, o.veri.veri);
+        taniSay[ad] = (taniSay[ad] || 0) + 1;
+        // ilk 3 kez, ya da sis/buz/efekt gibi kelimeler geçiyorsa günlüğe yaz
+        if (taniSay[ad] <= 3 || /fog|mist|\bsis\b|smoke|freeze|ice|buff|debuff|booster|prop|effect|sticker/i.test(metin)) {
+          console.log('PK/olay tanisi [' + ad + '] #' + taniSay[ad] + ':', metin.slice(0, 1800));
+        }
+      } catch (e) {}
+    } else if (o && ['gift', 'like', 'member', 'chat', 'streamEnd'].includes(o.olay)) {
       try { c.emit(o.olay, o.veri); } catch (e) { console.log('kopru olay hatasi', e.message); }
     }
   });
@@ -1170,7 +1181,7 @@ app.post('/api/tts-dene', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe', 'turk'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
     'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt, begeni_logo AS logo FROM users WHERE token = ?'
@@ -1203,7 +1214,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-13-efekt5';
+const SURUM = '2026-12-13-pk';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -1312,36 +1323,6 @@ app.get('/api/video-liste/:token', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(a.concat(b).map((v) => ({ dosya: '/uploads/' + v.file_name, bicim: v.format })));
 });
-// TikTok efekt videolarını kendi adresimizden geçir (tarayıcı şeffaflığı çizebilsin diye aynı kaynaktan gelmeli)
-const EFEKT_ALAN = /(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|ibyteimg\.com|byteimg\.com|ibytedtos\.com|tiktokv\.com|tiktokv\.us|muscdn\.com|bytecdn\.cn|akamaized\.net|tiktok\.com)$/i;
-const efektOnbellek = new Map();   // adres -> { tip, veri } (son 40 efekt)
-app.get('/efekt', async (req, res) => {
-  let adres;
-  try { adres = new URL(String(req.query.u || '')); } catch (e) { return res.status(400).end(); }
-  // TikTok/ByteDance alanları ya da (IP olmayan) herhangi bir https adresi; yalnızca video/resim içerik kabul edilir
-  if (adres.protocol !== 'https:' || /^[\d.:\[\]]+$/.test(adres.hostname) || /^(localhost|.*\.internal|.*\.local)$/i.test(adres.hostname)) return res.status(403).end();
-  const anahtar = adres.toString();
-  try {
-    let k = efektOnbellek.get(anahtar);
-    if (!k) {
-      const r = await fetch(anahtar, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Referer': 'https://www.tiktok.com/' } });
-      const tipKontrol = r.headers.get('content-type') || '';
-      if (!r.ok || (tipKontrol && !/video|image|octet-stream|mp4/i.test(tipKontrol))) {
-        console.log('efekt aktarilamadi:', adres.hostname, r.status, tipKontrol);
-        return res.status(502).end();
-      }
-      const veri = Buffer.from(await r.arrayBuffer());
-      if (veri.length > 40 * 1024 * 1024) return res.status(413).end();
-      k = { tip: r.headers.get('content-type') || 'video/mp4', veri };
-      efektOnbellek.set(anahtar, k);
-      if (efektOnbellek.size > 40) efektOnbellek.delete(efektOnbellek.keys().next().value);
-    }
-    res.set('Content-Type', k.tip);
-    res.set('Cache-Control', 'public, max-age=86400');
-    res.send(k.veri);
-  } catch (e) { console.log('efekt aktarma hatasi:', adres.hostname, e && e.message); res.status(502).end(); }
-});
-
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.get('/panel.html', dugmeliSayfa('panel.html'));
 app.get('/videolar', sayfa('videolar.html'));
