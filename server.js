@@ -3,6 +3,7 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const path = require('path');
+const zlib = require('zlib');
 const fs = require('fs');
 const http = require('http');
 const multer = require('multer');
@@ -293,37 +294,71 @@ function animTara(o, derin, bulunan, yol) {
     else if (v && typeof v === 'object') animTara(v, derin + 1, bulunan, yol + '.' + k);
   }
 }
-// TikTok hediye listesindeki ham kayıtlar (efekt kimlikleri burada durur)
-const hediyeHamListe = {};   // hediye adı (küçük harf) -> ham kayıt
-function efektKimlikleri(o) {
-  const k = {};
-  (function tara(x, d) {
-    if (!x || typeof x !== 'object' || d > 4) return;
-    for (const a of Object.keys(x)) {
-      const v = x[a];
-      if (/user|profile|avatar|anchor|sender|owner/i.test(a)) continue;
-      if (/effect|asset|resource|anim/i.test(a) && (typeof v === 'number' || typeof v === 'string') && v !== '' && v !== 0 && v !== '0') k[a] = v;
-      else if (v && typeof v === 'object') tara(v, d + 1);
-    }
-  })(o, 0);
-  return k;
-}
-function animAdresi(ham, adKucuk) {
+function animAdresi(ham) {
   const l = [];
   if (ham) {
-    animTara(ham.gift || {}, 0, l, 'gift');
-    animTara(ham.giftDetails || {}, 0, l, 'giftDetails');
-    animTara(ham.extendedGiftInfo || {}, 0, l, 'extendedGiftInfo');
+    animTara(ham.giftDetails || ham.extendedGiftInfo || {}, 0, l, 'g');
+    animTara(ham.giftEffect || {}, 0, l, 'efekt');
+    animTara(ham.asset || {}, 0, l, 'asset');
+    // effectExtra / resourceUri bazen düz alan olarak gelir
+    ['resourceUri', 'resource_uri'].forEach((k) => { if (typeof ham[k] === 'string' && /^https?:/.test(ham[k])) l.push({ yol: k, url: ham[k] }); });
   }
-  const katHam = adKucuk && hediyeHamListe[adKucuk];
-  if (katHam) animTara(katHam, 0, l, 'liste');
+  const zip = l.find((x) => /\.zip(\?|$)/i.test(x.url));
   const video = l.find((x) => /\.(mp4|webm)(\?|$)/i.test(x.url));
-  if (video) return { url: video.url, tur: 'video', liste: l };
+  if (video) return { url: video.url, tur: 'video', liste: l, zip: zip ? zip.url : '' };
   const hareketli = l.find((x) => /\.(gif)(\?|$)/i.test(x.url) || (/anim|effect|resource|dynamic/i.test(x.yol) && /\.(webp|gif)(\?|$)/i.test(x.url)));
-  if (hareketli) return { url: hareketli.url, tur: 'resim', liste: l };
-  const paket = l.find((x) => /\.zip(\?|$)/i.test(x.url));
-  if (paket) return { url: '', tur: '', paket: paket.url, liste: l };
-  return { url: '', tur: '', liste: l };
+  if (hareketli) return { url: hareketli.url, tur: 'resim', liste: l, zip: zip ? zip.url : '' };
+  return { url: '', tur: '', liste: l, zip: zip ? zip.url : '' };
+}
+
+// ---- TikTok hediye animasyon paketi (.zip): indir, aç, içindeki videoyu bul ----
+const ANIM_KLASOR = path.join(UPLOAD_DIR, 'anim');
+const animSonuc = {};   // zip adresi -> { url, tur } | null (başarısız) | 'bekliyor'
+function zipAc(buf, hedef) {
+  // Basit zip okuyucu (merkezi dizin + zlib); yalnızca saklı ve deflate yöntemleri
+  let e = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) { if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; } }
+  if (e < 0) throw new Error('zip bitişi bulunamadı');
+  const adet = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const dosyalar = [];
+  let toplam = 0;
+  for (let k = 0; k < adet; k++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    const yontem = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
+    const ad = buf.slice(p + 46, p + 46 + buf.readUInt16LE(p + 28)).toString('utf8');
+    const ekstra = buf.readUInt16LE(p + 30), yorum = buf.readUInt16LE(p + 32), yerel = buf.readUInt32LE(p + 42);
+    p += 46 + buf.readUInt16LE(p + 28) + ekstra + yorum;
+    if (ad.endsWith('/') || ad.includes('..')) continue;
+    toplam += usize; if (toplam > 80 * 1024 * 1024) throw new Error('paket çok büyük');
+    const bas = yerel + 30 + buf.readUInt16LE(yerel + 26) + buf.readUInt16LE(yerel + 28);
+    const ham = buf.slice(bas, bas + csize);
+    const veri = yontem === 0 ? ham : (yontem === 8 ? zlib.inflateRawSync(ham) : null);
+    if (!veri) continue;
+    const hedefDosya = path.join(hedef, ad.replace(/[^A-Za-z0-9._\/-]/g, '_'));
+    fs.mkdirSync(path.dirname(hedefDosya), { recursive: true });
+    fs.writeFileSync(hedefDosya, veri);
+    dosyalar.push({ ad, boyut: veri.length });
+  }
+  return dosyalar;
+}
+async function animPaketiHazirla(zipUrl, hediyeAdi, bitince) {
+  if (!zipUrl || animSonuc[zipUrl] !== undefined) return;
+  animSonuc[zipUrl] = 'bekliyor';
+  try {
+    const kod = crypto.createHash('md5').update(zipUrl).digest('hex').slice(0, 12);
+    const hedef = path.join(ANIM_KLASOR, kod);
+    const kontrol = new AbortController(); const zaman = setTimeout(() => kontrol.abort(), 30000);
+    const r = await fetch(zipUrl, { signal: kontrol.signal }); clearTimeout(zaman);
+    if (!r.ok) throw new Error('indirilemedi: ' + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const dosyalar = zipAc(buf, hedef);
+    console.log('animasyon paketi [' + hediyeAdi + ']: ' + dosyalar.map((d) => d.ad + ' (' + d.boyut + ')').join(', '));
+    const vid = dosyalar.find((d) => /\.(mp4|webm)$/i.test(d.ad));
+    animSonuc[zipUrl] = vid ? { url: '/uploads/anim/' + kod + '/' + vid.ad.replace(/[^A-Za-z0-9._\/-]/g, '_'), tur: 'video' } : null;
+    if (animSonuc[zipUrl] && bitince) bitince(animSonuc[zipUrl]);
+  } catch (e) {
+    console.log('animasyon paketi alinamadi [' + hediyeAdi + ']:', e && e.message ? e.message : e);
+    animSonuc[zipUrl] = null;
+  }
 }
 
 // Kullanıcının bu hediye için yüklediği videonun adresi (yoksa boş)
@@ -468,7 +503,6 @@ function hediyeNormalle(ham) {
     const jeton = Number(g.diamond_count !== undefined ? g.diamond_count : (g.diamondCount !== undefined ? g.diamondCount : g.diamond)) || 0;
     const anahtar = ad.toLowerCase();
     if (!harita[anahtar]) harita[anahtar] = { ad, resim: resimAdresi(g), jeton };
-    if (!hediyeHamListe[anahtar]) hediyeHamListe[anahtar] = g;
   });
   return Object.values(harita);
 }
@@ -715,16 +749,20 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         bilinenHediyeler[gk2 + '#log'] = { ad: '', resim: '', jeton: 0 };
         console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
       }
-      const anim = animAdresi(ham, gk2);
+      const anim = animAdresi(ham);
       if (!bilinenHediyeler[gk2 + '#anim']) {
         bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
-        const efekt = Object.assign({}, efektKimlikleri(hediyeHamListe[gk2]), efektKimlikleri(ham.gift), efektKimlikleri(ham));
-        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK',
-          '| paket:', anim.paket || '-',
-          '| efekt:', JSON.stringify(efekt).slice(0, 300),
-          '| alanlar:', Object.keys(ham).join(','), '| gift alanlari:', Object.keys(ham.gift || {}).join(','),
-          '| listede:', hediyeHamListe[gk2] ? 'var' : 'yok',
-          '| adresler:', anim.liste.slice(0, 15).map((x) => x.yol + '=' + x.url.slice(0, 110)).join(' ; '));
+        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| zip:', anim.zip || '-', '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 90)).join(' ; '));
+      }
+      if (!anim.url && anim.zip) {
+        const hz = animSonuc[anim.zip];
+        if (hz && hz !== 'bekliyor') { anim.url = hz.url; anim.tur = hz.tur; }
+        else if (hz === undefined) {
+          animPaketiHazirla(anim.zip, veri.giftName, (sonuc) => {
+            const m = enBuyukler[token];
+            if (m && m.hediye === (veri.giftName || '')) { m.anim = sonuc.url; m.animTur = sonuc.tur; io.to(token).emit('en-buyuk', m); }
+          });
+        }
       }
       enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres, anim);
       io.to(token).emit('fisek', { ad: veri.nickname, kullanici: veri.uniqueId || '', resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
@@ -1141,7 +1179,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-13-efekt';
+const SURUM = '2026-12-12-fisek';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
