@@ -15,12 +15,13 @@
   @keyframes parla { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
   #baslik { position: absolute; left: calc(var(--u) * 44); top: calc(var(--u) * 56); color: #dcc8ff; font-weight: 900;
     font-size: calc(var(--u) * 50); line-height: 1.05; letter-spacing: calc(var(--u) * 2); text-shadow: 0 0 calc(var(--u) * 14) rgba(170, 120, 255, .6); white-space: pre-line; }
-  #sahne { position: absolute; left: calc(var(--u) * -10); bottom: calc(var(--u) * -20); width: calc(var(--u) * 430); height: calc(var(--u) * 430);
-    display: flex; align-items: flex-end; justify-content: center; }
+  #sahne { position: absolute; left: calc(var(--u) * 10); top: calc(var(--u) * 150); width: calc(var(--u) * 345); height: calc(var(--u) * 400);
+    display: flex; align-items: center; justify-content: center; }
   #medya { position: relative; width: 100%; height: 100%; object-fit: contain; flex: none; filter: drop-shadow(0 0 calc(var(--u) * 16) rgba(255, 200, 90, .45)); }
   #medya.dur { animation: sal 2.6s ease-in-out infinite; }
   @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -12)) scale(1.05); } }
-  #sag { position: absolute; right: calc(var(--u) * 30); top: calc(var(--u) * 40); width: calc(var(--u) * 260); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 18); }
+  #baslik { z-index: 2; }
+  #sag { position: absolute; z-index: 2; right: calc(var(--u) * 30); top: calc(var(--u) * 40); width: calc(var(--u) * 260); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 18); }
   #av { width: calc(var(--u) * 240); height: calc(var(--u) * 240); border-radius: 50%; overflow: hidden; box-sizing: border-box;
     border: calc(var(--u) * 7) solid #b28cff; box-shadow: 0 0 calc(var(--u) * 22) rgba(178, 140, 255, .7); background: #2a1048;
     display: flex; align-items: center; justify-content: center; color: #dcc8ff; font-weight: 900; font-size: calc(var(--u) * 100); }
@@ -112,10 +113,55 @@ BOSSU</div>
     return yan || ust || (zorla ? tahmin() : null);
   }
 
+  // Efektin boş kısımlarını kırpmak için videoyu baştan sona tarar: parça düzenini ve
+  // hediyenin kapladığı alanı (tüm kareler boyunca) bulur. Böylece küçük efektler kartı doldurur.
+  function tara(kaynak) {
+    return new Promise((bitti) => {
+      const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = kaynak;
+      const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      let duzen = null, x0 = 1, y0 = 1, x1 = 0, y1 = 0, adim = 0, noktalar = [];
+      const son = () => { v.removeAttribute('src'); v.load();
+        bitti({ duzen, kutu: x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null }); };
+      const zaman = setTimeout(son, 5000);
+      const olc = () => {
+        try {
+          if (!duzen) duzen = duzenBul(v, false);
+          if (duzen && duzen.maske) {
+            const r = duzen.maske;   // maske parçasında beyaz (görünür) pikselleri ara
+            g.clearRect(0, 0, 96, 96);
+            g.drawImage(v, r[0] * v.videoWidth, r[1] * v.videoHeight, r[2] * v.videoWidth, r[3] * v.videoHeight, 0, 0, 96, 96);
+            const d = g.getImageData(0, 0, 96, 96).data;
+            for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+              if (d[(y * 96 + x) * 4] > 40) { const fx = x / 96, fy = y / 96;
+                if (fx < x0) x0 = fx; if (fy < y0) y0 = fy; if (fx + 1 / 96 > x1) x1 = fx + 1 / 96; if (fy + 1 / 96 > y1) y1 = fy + 1 / 96; }
+            }
+          }
+        } catch (e) { clearTimeout(zaman); son(); return; }
+        adim++;
+        if (adim >= noktalar.length) { clearTimeout(zaman); son(); return; }
+        v.currentTime = noktalar[adim];
+      };
+      v.addEventListener('loadedmetadata', () => {
+        const sure = isFinite(v.duration) && v.duration > 0 ? v.duration : 3;
+        for (let i = 0; i < 16; i++) noktalar.push(Math.min(sure - 0.05, (i + 0.5) * sure / 16));
+        v.currentTime = noktalar[0];
+      });
+      v.addEventListener('seeked', olc);
+      v.addEventListener('error', () => { clearTimeout(zaman); son(); });
+    });
+  }
+
   function tuvalKur(m, duzen, kip) {
     const tv = document.createElement('canvas'); tv.id = 'medya';
     sahne.appendChild(tv);
     const gl = kip === '2d' ? null : tv.getContext('webgl', { premultipliedAlpha: false, alpha: true });
+    if (duzen.kutu && duzen.maske) {   // boşlukları kırp (biraz pay bırakarak)
+      let [kx, ky, kw, kh] = duzen.kutu; const pay = 0.06;
+      kx = Math.max(0, kx - pay); ky = Math.max(0, ky - pay); kw = Math.min(1 - kx, kw + pay * 2); kh = Math.min(1 - ky, kh + pay * 2);
+      const kes = (r) => [r[0] + kx * r[2], r[1] + ky * r[3], kw * r[2], kh * r[3]];
+      duzen = { renk: kes(duzen.renk), maske: kes(duzen.maske) };
+    }
     const oran = (m.videoWidth * duzen.renk[2]) / (m.videoHeight * duzen.renk[3]);
     function boyutla() {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -173,7 +219,7 @@ BOSSU</div>
       if (yol === 'gl-izinli') m.crossOrigin = 'anonymous';
       m.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;top:0';
       aktif = m; sahne.appendChild(m);
-      let hata = 0, oynadi = false, ciz = null;
+      let hata = 0, oynadi = false, ciz = null, on = null;
       const sonraki = () => { if (aktif !== m) return; dene(); };
       m.addEventListener('error', sonraki);
       m.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
@@ -184,7 +230,7 @@ BOSSU</div>
         const bas = Date.now();
         const bul = () => {
           if (aktif !== m || ciz) return;
-          const dz = duzenBul(m, yol === 'kirp' || Date.now() - bas > 2500);
+          const dz = (on && on.duzen) ? Object.assign({ kutu: on.kutu }, on.duzen) : duzenBul(m, yol === 'kirp' || Date.now() - bas > 2500);
           if (!dz) { cizim = requestAnimationFrame(bul); return; }
           ciz = tuvalKur(m, dz, yol === 'kirp' ? '2d' : 'gl');
           const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
@@ -193,7 +239,7 @@ BOSSU</div>
         bul();
       });
       const kaynak = yol === 'gl' ? Promise.race([indir(adres), new Promise((_, r) => setTimeout(r, 20000))]).catch(() => adres) : Promise.resolve(adres);
-      kaynak.then((k) => {
+      kaynak.then((k) => (yol === 'gl' ? tara(k).then((r) => { on = r; return k; }) : k)).then((k) => {
         if (aktif !== m) return;
         m.src = k;
         const p = m.play(); if (p && p.catch) p.catch(() => {});
