@@ -120,9 +120,20 @@ BOSSU</div>
       const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = kaynak;
       const c = document.createElement('canvas'); c.width = 96; c.height = 96;
       const g = c.getContext('2d', { willReadFrequently: true });
-      let duzen = null, x0 = 1, y0 = 1, x1 = 0, y1 = 0, adim = 0, noktalar = [];
+      let duzen = null, adim = 0, noktalar = [];
+      const sx = new Float64Array(96), sy = new Float64Array(96);
+      // Hediyenin asıl gövdesi: görünür piksellerin %85'inin toplandığı alan (etrafa saçılan küçük parçalar hariç)
+      const aralik = (dz) => {
+        let top = 0; for (let i = 0; i < 96; i++) top += dz[i];
+        if (top <= 0) return null;
+        let b = 0, e = 95, t = 0;
+        for (let i = 0; i < 96; i++) { t += dz[i]; if (t >= top * 0.075) { b = i; break; } }
+        t = 0; for (let i = 95; i >= 0; i--) { t += dz[i]; if (t >= top * 0.075) { e = i; break; } }
+        return [b / 96, (e + 1) / 96];
+      };
       const son = () => { v.removeAttribute('src'); v.load();
-        bitti({ duzen, kutu: x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null }); };
+        const ax = aralik(sx), ay = aralik(sy);
+        bitti({ duzen, kutu: ax && ay ? [ax[0], ay[0], ax[1] - ax[0], ay[1] - ay[0]] : null }); };
       const zaman = setTimeout(son, 5000);
       const olc = () => {
         try {
@@ -133,8 +144,7 @@ BOSSU</div>
             g.drawImage(v, r[0] * v.videoWidth, r[1] * v.videoHeight, r[2] * v.videoWidth, r[3] * v.videoHeight, 0, 0, 96, 96);
             const d = g.getImageData(0, 0, 96, 96).data;
             for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
-              if (d[(y * 96 + x) * 4] > 40) { const fx = x / 96, fy = y / 96;
-                if (fx < x0) x0 = fx; if (fy < y0) y0 = fy; if (fx + 1 / 96 > x1) x1 = fx + 1 / 96; if (fy + 1 / 96 > y1) y1 = fy + 1 / 96; }
+              const a = d[(y * 96 + x) * 4]; if (a > 40) { sx[x] += a; sy[y] += a; }
             }
           }
         } catch (e) { clearTimeout(zaman); son(); return; }
@@ -153,7 +163,7 @@ BOSSU</div>
   }
 
   function tuvalKur(m, duzen, kip) {
-    const tv = document.createElement('canvas'); tv.id = 'medya';
+    const tv = document.createElement('canvas'); tv.id = 'medya'; tv.style.filter = 'none';
     sahne.appendChild(tv);
     const gl = kip === '2d' ? null : tv.getContext('webgl', { premultipliedAlpha: false, alpha: true });
     if (duzen.kutu && duzen.maske) {   // boşlukları kırp (biraz pay bırakarak)
@@ -164,7 +174,7 @@ BOSSU</div>
     }
     const oran = (m.videoWidth * duzen.renk[2]) / (m.videoHeight * duzen.renk[3]);
     function boyutla() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const W = sahne.clientWidth, H = sahne.clientHeight;
       let w = W, h = W / oran; if (h > H) { h = H; w = H * oran; }
       tv.style.width = w + 'px'; tv.style.height = h + 'px';
@@ -233,8 +243,15 @@ BOSSU</div>
           const dz = (on && on.duzen) ? Object.assign({ kutu: on.kutu }, on.duzen) : duzenBul(m, yol === 'kirp' || Date.now() - bas > 2500);
           if (!dz) { cizim = requestAnimationFrame(bul); return; }
           ciz = tuvalKur(m, dz, yol === 'kirp' ? '2d' : 'gl');
-          const dongu = () => { if (aktif !== m) return; ciz(); cizim = requestAnimationFrame(dongu); };
-          dongu();
+          // Yalnızca videoda yeni kare geldiğinde çiz (gereksiz yük ve donma olmasın)
+          if (typeof m.requestVideoFrameCallback === 'function') {
+            const kare = () => { if (aktif !== m) return; ciz(); m.requestVideoFrameCallback(kare); };
+            ciz(); m.requestVideoFrameCallback(kare);
+          } else {
+            let son = -1;
+            const dongu = () => { if (aktif !== m) return; if (m.currentTime !== son) { son = m.currentTime; ciz(); } cizim = requestAnimationFrame(dongu); };
+            dongu();
+          }
         };
         bul();
       });
