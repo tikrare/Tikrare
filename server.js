@@ -293,13 +293,36 @@ function animTara(o, derin, bulunan, yol) {
     else if (v && typeof v === 'object') animTara(v, derin + 1, bulunan, yol + '.' + k);
   }
 }
-function animAdresi(ham) {
+// TikTok hediye listesindeki ham kayıtlar (efekt kimlikleri burada durur)
+const hediyeHamListe = {};   // hediye adı (küçük harf) -> ham kayıt
+function efektKimlikleri(o) {
+  const k = {};
+  (function tara(x, d) {
+    if (!x || typeof x !== 'object' || d > 4) return;
+    for (const a of Object.keys(x)) {
+      const v = x[a];
+      if (/user|profile|avatar|anchor|sender|owner/i.test(a)) continue;
+      if (/effect|asset|resource|anim/i.test(a) && (typeof v === 'number' || typeof v === 'string') && v !== '' && v !== 0 && v !== '0') k[a] = v;
+      else if (v && typeof v === 'object') tara(v, d + 1);
+    }
+  })(o, 0);
+  return k;
+}
+function animAdresi(ham, adKucuk) {
   const l = [];
-  animTara(ham && (ham.giftDetails || ham.extendedGiftInfo) || {}, 0, l, 'g');
+  if (ham) {
+    animTara(ham.gift || {}, 0, l, 'gift');
+    animTara(ham.giftDetails || {}, 0, l, 'giftDetails');
+    animTara(ham.extendedGiftInfo || {}, 0, l, 'extendedGiftInfo');
+  }
+  const katHam = adKucuk && hediyeHamListe[adKucuk];
+  if (katHam) animTara(katHam, 0, l, 'liste');
   const video = l.find((x) => /\.(mp4|webm)(\?|$)/i.test(x.url));
   if (video) return { url: video.url, tur: 'video', liste: l };
   const hareketli = l.find((x) => /\.(gif)(\?|$)/i.test(x.url) || (/anim|effect|resource|dynamic/i.test(x.yol) && /\.(webp|gif)(\?|$)/i.test(x.url)));
   if (hareketli) return { url: hareketli.url, tur: 'resim', liste: l };
+  const paket = l.find((x) => /\.zip(\?|$)/i.test(x.url));
+  if (paket) return { url: '', tur: '', paket: paket.url, liste: l };
   return { url: '', tur: '', liste: l };
 }
 
@@ -445,6 +468,7 @@ function hediyeNormalle(ham) {
     const jeton = Number(g.diamond_count !== undefined ? g.diamond_count : (g.diamondCount !== undefined ? g.diamondCount : g.diamond)) || 0;
     const anahtar = ad.toLowerCase();
     if (!harita[anahtar]) harita[anahtar] = { ad, resim: resimAdresi(g), jeton };
+    if (!hediyeHamListe[anahtar]) hediyeHamListe[anahtar] = g;
   });
   return Object.values(harita);
 }
@@ -691,10 +715,16 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         bilinenHediyeler[gk2 + '#log'] = { ad: '', resim: '', jeton: 0 };
         console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
       }
-      const anim = animAdresi(ham);
+      const anim = animAdresi(ham, gk2);
       if (!bilinenHediyeler[gk2 + '#anim']) {
         bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
-        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 90)).join(' ; '));
+        const efekt = Object.assign({}, efektKimlikleri(hediyeHamListe[gk2]), efektKimlikleri(ham.gift), efektKimlikleri(ham));
+        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK',
+          '| paket:', anim.paket || '-',
+          '| efekt:', JSON.stringify(efekt).slice(0, 300),
+          '| alanlar:', Object.keys(ham).join(','), '| gift alanlari:', Object.keys(ham.gift || {}).join(','),
+          '| listede:', hediyeHamListe[gk2] ? 'var' : 'yok',
+          '| adresler:', anim.liste.slice(0, 15).map((x) => x.yol + '=' + x.url.slice(0, 110)).join(' ; '));
       }
       enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres, anim);
       io.to(token).emit('fisek', { ad: veri.nickname, kullanici: veri.uniqueId || '', resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
@@ -1111,7 +1141,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-12-fisek';
+const SURUM = '2026-12-13-efekt';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
