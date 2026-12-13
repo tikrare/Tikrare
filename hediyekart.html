@@ -11,7 +11,7 @@
   #sahne::before { content: ''; position: absolute; width: 140%; height: 140%; left: -20%; top: -20%;
     background: repeating-conic-gradient(from 0deg, rgba(255,226,140,.16) 0 8deg, transparent 8deg 20deg); animation: don 22s linear infinite; mask-image: radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); }
   @keyframes don { to { transform: rotate(360deg); } }
-  #medya { position: relative; width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 0 calc(var(--u) * 18) rgba(255,210,90,.55)); }
+  #medya { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 calc(var(--u) * 18) rgba(255,210,90,.55)); }
   #medya.dur { animation: sal 2.6s ease-in-out infinite; }
   @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -14)) scale(1.06); } }
   #alt { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 170); background: linear-gradient(to top, rgba(6,9,18,.96) 55%, rgba(6,9,18,0));
@@ -48,10 +48,10 @@
     sahne.querySelectorAll('#medya').forEach((x) => x.remove());
     let m;
     const durgun = () => { if (!v.hediyeResim) return; const d = img(v.hediyeResim); d.id = 'medya'; d.className = 'dur'; sahne.appendChild(d); };
-    if (v.anim && v.animTur === 'video') {
+    if (v.video || (v.anim && v.animTur === 'video')) {
       m = document.createElement('video'); m.id = 'medya'; m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true;
       m.onerror = () => { m.remove(); durgun(); };
-      m.src = v.anim; sahne.appendChild(m); m.play().catch(() => {});
+      m.src = v.video || v.anim; sahne.appendChild(m); m.play().catch(() => {});
     } else if (v.anim) {
       m = img(v.anim, () => { m.remove(); durgun(); }); m.id = 'medya'; sahne.appendChild(m);
     } else durgun();
