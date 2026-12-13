@@ -124,7 +124,8 @@ function kopruLinkler(req, token) {
     tts: kok + '/tts/' + token,
     video916: kok + '/v/916/' + token,
     video43: kok + '/v/43/' + token,
-    fisek: kok + '/v/fisek/' + token
+    fisek: kok + '/v/fisek/' + token,
+    kart: kok + '/v/kart/' + token
   };
 }
 app.post('/api/kopru-giris', (req, res) => {
@@ -191,7 +192,8 @@ app.get('/api/ben', girisGerekli, (req, res) => {
       begeni: kok + '/siralama/begeni/' + k.token,
       enbuyuk: kok + '/siralama/enbuyuk/' + k.token,
       tts: kok + '/tts/' + k.token,
-      fisek: kok + '/v/fisek/' + k.token
+      fisek: kok + '/v/fisek/' + k.token,
+      kart: kok + '/v/kart/' + k.token
     }
   });
 });
@@ -212,7 +214,17 @@ app.post('/api/video', girisGerekli, yukle.array('video', 100), (req, res) => {
   const ekle = db.prepare('INSERT INTO gift_videos (user_id, gift_name, file_name, format) VALUES (?, ?, ?, ?)');
   dosyalar.forEach((d) => ekle.run(req.session.userId, hediye, d.filename, bicim));
   console.log('video kaydedildi:', req.session.userId, hediye, dosyalar.length + ' dosya, klasor=' + UPLOAD_DIR);
-  res.json({ tamam: true, adet: dosyalar.length });
+  // H.265/HEVC kodlu videolar Live Studio'da donabilir: uyar
+  const hevc = [];
+  dosyalar.forEach((d) => {
+    try {
+      const fd = fs.openSync(d.path, 'r'), boy = fs.fstatSync(fd).size, n = Math.min(boy, 1024 * 1024);
+      const bas = Buffer.alloc(n), son = Buffer.alloc(n);
+      fs.readSync(fd, bas, 0, n, 0); fs.readSync(fd, son, 0, n, Math.max(0, boy - n)); fs.closeSync(fd);
+      if (/hvc1|hev1/.test(bas.toString('latin1')) || /hvc1|hev1/.test(son.toString('latin1'))) hevc.push(d.originalname);
+    } catch (e) {}
+  });
+  res.json({ tamam: true, adet: dosyalar.length, hevc });
 });
 
 const TETIKLER = ['giris', 'yorum', 'hediye'];
@@ -269,14 +281,37 @@ app.delete('/api/video/:id', girisGerekli, (req, res) => {
 
 // ---------- En büyük tek hediye (yayın boyunca kalır) ----------
 const enBuyukler = {}; // token -> { kimlik, ad, resim, hediye, hediyeResim, deger }
-function enBuyukGuncelle(token, veri, deger, hediyeResim) {
+
+// Hediyenin hareketli görseli (varsa): mp4/webm/gif/animasyonlu webp adresi arar
+function animTara(o, derin, bulunan, yol) {
+  if (!o || typeof o !== 'object' || derin > 6) return;
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (/user|profile|avatar|anchor|sender|badge|owner/i.test(k)) continue;
+    if (typeof v === 'string' && /^(https?:)?\/\//.test(v)) bulunan.push({ yol: yol + '.' + k, url: v.replace(/^http:\/\//, 'https://') });
+    else if (Array.isArray(v)) v.forEach((x, i) => { if (typeof x === 'string' && /^(https?:)?\/\//.test(x)) bulunan.push({ yol: yol + '.' + k + '[' + i + ']', url: x.replace(/^http:\/\//, 'https://') }); else animTara(x, derin + 1, bulunan, yol + '.' + k); });
+    else if (v && typeof v === 'object') animTara(v, derin + 1, bulunan, yol + '.' + k);
+  }
+}
+function animAdresi(ham) {
+  const l = [];
+  animTara(ham && (ham.giftDetails || ham.extendedGiftInfo) || {}, 0, l, 'g');
+  const video = l.find((x) => /\.(mp4|webm)(\?|$)/i.test(x.url));
+  if (video) return { url: video.url, tur: 'video', liste: l };
+  const hareketli = l.find((x) => /\.(gif)(\?|$)/i.test(x.url) || (/anim|effect|resource|dynamic/i.test(x.yol) && /\.(webp|gif)(\?|$)/i.test(x.url)));
+  if (hareketli) return { url: hareketli.url, tur: 'resim', liste: l };
+  return { url: '', tur: '', liste: l };
+}
+
+function enBuyukGuncelle(token, veri, deger, hediyeResim, anim) {
   if (!(deger > 0)) return;
   const mevcut = enBuyukler[token];
   // Yalnızca daha büyük tek hediye yer değiştirir; eşit değerde ilk atan kalır
   if (mevcut && deger <= mevcut.deger) return;
   enBuyukler[token] = {
     kimlik: veri.kimlik, ad: veri.nickname, resim: veri.profilePictureUrl || '',
-    hediye: veri.giftName || '', hediyeResim: hediyeResim || '', deger
+    hediye: veri.giftName || '', hediyeResim: hediyeResim || '', deger,
+    anim: (anim && anim.url) || '', animTur: (anim && anim.tur) || ''
   };
   io.to(token).emit('en-buyuk', enBuyukler[token]);
 }
@@ -644,7 +679,12 @@ function yayinaBaglanIc(kullanici, kopruMu) {
         bilinenHediyeler[gk2 + '#log'] = { ad: '', resim: '', jeton: 0 };
         console.log('hediye resmi bulunamadi:', veri.giftName, 'alanlar=', Object.keys(ham).join(','), 'giftDetails=', Object.keys(ham.giftDetails || {}).join(','));
       }
-      enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres);
+      const anim = animAdresi(ham);
+      if (!bilinenHediyeler[gk2 + '#anim']) {
+        bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
+        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 90)).join(' ; '));
+      }
+      enBuyukGuncelle(token, veri, Number(veri.diamondCount) || 0, hres, anim);
       io.to(token).emit('fisek', { ad: veri.nickname, kullanici: veri.uniqueId || '', resim: veri.profilePictureUrl || '', hediye: veri.giftName || '', hediyeResim: hres || '', adet: Math.max(1, adet) });
       db.prepare(
         'INSERT INTO hediye_kayit (user_id, gonderen, resim, hediye, jeton) VALUES (?, ?, ?, ?, ?)'
@@ -1155,6 +1195,7 @@ app.get('/', dugmeliSayfa('login.html'));
 app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
 app.get('/v/fisek/:token', sayfa('fisek.html'));
+app.get('/v/kart/:token', sayfa('hediyekart.html'));
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
 app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));

@@ -479,7 +479,7 @@
     secilenler.forEach((s) => s.dosyalar.forEach((d) => { if (d.size > 50 * 1024 * 1024) buyuk.push(d.name); }));
     if (buyuk.length) { alert('50 MB üstü video yüklenemez: ' + buyuk.join(', ')); return; }
     const bicim = document.getElementById('bicim').value;
-    const hatalar = [], tamamlar = [];
+    const hatalar = [], tamamlar = [], uyarilar = [];
     for (const [k, s] of Array.from(secilenler.entries())) {
       const f = new FormData();
       f.append('hediye', s.ad);
@@ -487,12 +487,13 @@
       s.dosyalar.forEach((d) => f.append('video', d));
       try {
         const r = await fetch('/api/video', { method: 'POST', body: f });
-        if (r.ok) { secilenler.delete(k); tamamlar.push(s.ad); } else hatalar.push(s.ad);
+        if (r.ok) { secilenler.delete(k); tamamlar.push(s.ad); try { const j = await r.clone().json(); if (j.hevc && j.hevc.length) uyarilar.push(j.hevc.join(', ')); } catch (e) {} } else hatalar.push(s.ad);
       } catch (e) { hatalar.push(s.ad); }
     }
     secimiIsaretle();
     yukle();
     if (tamamlar.length) alert('Kaydedildi: ' + tamamlar.join(', ') + ' — aşağıdaki "yüklenen videolar" listesinde görünmeli.');
+    if (uyarilar.length) alert('DİKKAT: Şu video H.265 (HEVC) kodlu: ' + uyarilar.join(' | ') + '\nBu biçim Live Studio\'da birkaç saniye oynayıp donabilir. Videoyu H.264 mp4 olarak dönüştürüp yeniden yüklemen önerilir.');
     if (hatalar.length) alert('Yüklenemedi: ' + hatalar.join(', ') + ' (video çok büyük olabilir, 50 MB sınırı var).');
   }
 

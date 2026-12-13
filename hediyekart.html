@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Hediye kartı</title>
+<style>
+  :root { --u: min(calc(100vw / 600), calc(100vh / 760)); }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  #kart { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 560); height: calc(var(--u) * 700); transform: translate(-50%, -50%) scale(.6); opacity: 0;
+    transition: transform .6s cubic-bezier(.2,1.3,.4,1), opacity .4s; border-radius: calc(var(--u) * 36); overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #29395c 0%, #101626 70%); box-shadow: 0 0 calc(var(--u) * 40) rgba(255,200,80,.35), inset 0 0 0 calc(var(--u) * 4) rgba(255,214,102,.7); }
+  #kart.goster { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  #sahne { position: absolute; inset: 0 0 calc(var(--u) * 150) 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #sahne::before { content: ''; position: absolute; width: 140%; height: 140%; left: -20%; top: -20%;
+    background: repeating-conic-gradient(from 0deg, rgba(255,226,140,.16) 0 8deg, transparent 8deg 20deg); animation: don 22s linear infinite; mask-image: radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); }
+  @keyframes don { to { transform: rotate(360deg); } }
+  #medya { position: relative; width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 0 calc(var(--u) * 18) rgba(255,210,90,.55)); }
+  #medya.dur { animation: sal 2.6s ease-in-out infinite; }
+  @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -14)) scale(1.06); } }
+  #alt { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 170); background: linear-gradient(to top, rgba(6,9,18,.96) 55%, rgba(6,9,18,0));
+    display: flex; align-items: center; gap: calc(var(--u) * 22); padding: calc(var(--u) * 34) calc(var(--u) * 34) calc(var(--u) * 26); box-sizing: border-box; }
+  #av { flex: none; width: calc(var(--u) * 112); height: calc(var(--u) * 112); border-radius: 50%; overflow: hidden; box-sizing: border-box; border: calc(var(--u) * 6) solid #ffd666;
+    box-shadow: 0 0 calc(var(--u) * 16) rgba(255,214,102,.8); background: #222; display: flex; align-items: center; justify-content: center; color: #ffd666; font-weight: 800; font-size: calc(var(--u) * 50); }
+  #av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #ad { color: #fff; font-weight: 800; font-size: calc(var(--u) * 46); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 6px #000; }
+  #bil { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 10); }
+  #sayi { align-self: flex-start; display: inline-flex; align-items: center; gap: calc(var(--u) * 10); background: rgba(255,255,255,.12); border: calc(var(--u) * 2) solid rgba(255,214,102,.6);
+    border-radius: 999px; padding: calc(var(--u) * 4) calc(var(--u) * 18) calc(var(--u) * 4) calc(var(--u) * 8); color: #ffe9a8; font-weight: 800; font-size: calc(var(--u) * 36); }
+  #sayi svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+  body.sayigizli #sayi { display: none; }
+</style></head><body>
+<div id="kart">
+  <div id="sahne"></div>
+  <div id="alt">
+    <div id="av"></div>
+    <div id="bil"><div id="ad"></div>
+      <div id="sayi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffc933" stroke="#b87900" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#e29a00" stroke-width="2"/></svg><span id="say">0</span></div></div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+  const Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1';
+  const token = location.pathname.split('/').pop();
+  if (Q.get('sayi') === '0') document.body.classList.add('sayigizli');
+  const kart = document.getElementById('kart'), sahne = document.getElementById('sahne'), av = document.getElementById('av');
+  function img(url, onerr) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.onerror = onerr || (() => {}); i.src = url; return i; }
+  function goster(v) {
+    if (!v) { kart.classList.remove('goster'); return; }
+    // hediye görseli: canlı animasyon varsa o, yoksa durağan resim (süzülerek)
+    sahne.querySelectorAll('#medya').forEach((x) => x.remove());
+    let m;
+    const durgun = () => { if (!v.hediyeResim) return; const d = img(v.hediyeResim); d.id = 'medya'; d.className = 'dur'; sahne.appendChild(d); };
+    if (v.anim && v.animTur === 'video') {
+      m = document.createElement('video'); m.id = 'medya'; m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true;
+      m.onerror = () => { m.remove(); durgun(); };
+      m.src = v.anim; sahne.appendChild(m); m.play().catch(() => {});
+    } else if (v.anim) {
+      m = img(v.anim, () => { m.remove(); durgun(); }); m.id = 'medya'; sahne.appendChild(m);
+    } else durgun();
+    av.innerHTML = '';
+    if (v.resim) av.appendChild(img(v.resim, () => { av.textContent = (v.ad || '?').trim().charAt(0).toUpperCase(); }));
+    else av.textContent = (v.ad || '?').trim().charAt(0).toUpperCase();
+    const ad = document.getElementById('ad'); ad.textContent = v.ad || '';
+    document.getElementById('say').textContent = Number(v.deger || 0).toLocaleString('tr-TR');
+    kart.classList.add('goster');
+  }
+  if (DEMO) {
+    const o = document.createElement('canvas'); o.width = o.height = 256; const g = o.getContext('2d');
+    g.fillStyle = '#e0245e'; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 130px sans-serif'; g.textAlign = 'center'; g.fillText('♥', 128, 172);
+    goster({ ad: 'RE7 MARCO', resim: '', hediyeResim: o.toDataURL(), deger: 5000 });
+  } else if (typeof io === 'function') {
+    const soket = io();
+    const katil = () => soket.emit('katil', token);
+    soket.on('connect', katil); katil();
+    soket.on('en-buyuk', goster);
+  }
+})();
+</script></body></html>

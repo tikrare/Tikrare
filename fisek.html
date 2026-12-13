@@ -73,34 +73,36 @@
     }
   }
   let yank = null;
-  function yankiBus() { // açık havada uzaktan gelen yankı
+  function yankiBus() {
     if (yank) return yank;
-    const g = ac.createGain(), d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter();
-    d.delayTime.value = 0.22; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 1800;
-    g.connect(gur); g.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(gur);
+    const g = ac.createGain(), conv = ac.createConvolver(), ir = ac.createBuffer(2, Math.floor(ac.sampleRate * 2.8), ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6); }
+    conv.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.45;
+    g.connect(gur); g.connect(conv); conv.connect(wet); wet.connect(gur);
     return (yank = g);
   }
-  function sesPatla() { // gerçek havai fişek: keskin "tak", derin gümbürtü, düşen kıvılcım çıtırtısı
+  function sesPatla() { // gerçek havai fişek patlaması
     if (!acAl()) return; const t = ac.currentTime, bus = yankiBus();
-    // 1) keskin çatlama
-    const c = gurultu(0.25), cf = ac.createBiquadFilter(), cg = ac.createGain();
-    cf.type = 'highpass'; cf.frequency.value = 900;
-    cg.gain.setValueAtTime(1.0, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    // 1) ilk şok: çok kısa, keskin "tak"
+    const c = gurultu(0.12), cf = ac.createBiquadFilter(), cg = ac.createGain();
+    cf.type = 'highpass'; cf.frequency.value = 600;
+    cg.gain.setValueAtTime(1.0, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
     c.connect(cf); cf.connect(cg); cg.connect(bus); c.start(t);
-    // 2) derin gümbürtü (göğüste hissedilen)
+    // 2) gövde: tok "bum" (basın düşen perdesi)
     const o = ac.createOscillator(), og = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
-    og.gain.setValueAtTime(1.0, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-    o.connect(og); og.connect(bus); o.start(t); o.stop(t + 1.05);
-    const n = gurultu(1.4), nf = ac.createBiquadFilter(), ng = ac.createGain();
-    nf.type = 'lowpass'; nf.frequency.setValueAtTime(2200, t); nf.frequency.exponentialRampToValueAtTime(120, t + 1.2);
-    ng.gain.setValueAtTime(0.9, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.5);
+    og.gain.setValueAtTime(1.0, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    o.connect(og); og.connect(bus); o.start(t); o.stop(t + 0.85);
+    // 3) gürleyen kuyruk: alçak geçiren süzgeçten geçen gürültü, uzun sönüm
+    const n = gurultu(2.2), nf = ac.createBiquadFilter(), ng = ac.createGain();
+    nf.type = 'lowpass'; nf.frequency.setValueAtTime(3500, t); nf.frequency.exponentialRampToValueAtTime(180, t + 1.8);
+    ng.gain.setValueAtTime(0.95, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
     n.connect(nf); nf.connect(ng); ng.connect(bus); n.start(t);
-    // 3) düşen kıvılcımların çıtırtısı: başta sık, sonra seyrek
-    for (let k = 0; k < 90; k++) {
-      const u = Math.pow(Math.random(), 1.8), tt = t + 0.1 + u * 2.0, kc = gurultu(0.03), kf = ac.createBiquadFilter(), kg = ac.createGain();
-      kf.type = 'bandpass'; kf.frequency.value = 2000 + Math.random() * 5000; kf.Q.value = 0.8;
-      kg.gain.setValueAtTime((0.35 - u * 0.2) * (0.4 + Math.random() * 0.6), tt); kg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.03);
+    // 4) düşen kıvılcım çıtırtısı: başta sık, sonra seyrek
+    for (let k = 0; k < 80; k++) {
+      const u = Math.pow(Math.random(), 1.8), tt = t + 0.15 + u * 2.2, kc = gurultu(0.025), kf = ac.createBiquadFilter(), kg = ac.createGain();
+      kf.type = 'bandpass'; kf.frequency.value = 2500 + Math.random() * 5000; kf.Q.value = 0.9;
+      kg.gain.setValueAtTime((0.3 - u * 0.18) * (0.4 + Math.random() * 0.6), tt); kg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.025);
       kc.connect(kf); kf.connect(kg); kg.connect(bus); kc.start(tt);
     }
   }
@@ -137,7 +139,7 @@
       izler: [], parc: null, faz: 0
     };
     s.cy = s.yHedef; s.ses = {};
-    sesFiske();
+
     s.renk = RENKLER[Math.floor(Math.random() * RENKLER.length)];
     s.yildiz = gift ? null : yildiz(s.renk);
     aktif.push(s);
@@ -190,7 +192,7 @@
         });
       } else if (t < t3) {
         // Toparlanma: parçalar merkeze toplanır
-        if (!s.ses.t) { s.ses.t = 1; sesTopla(); }
+        if (!s.ses.t) { s.ses.t = 1; }
         const u = (t - t2) / TOPLA, e = u * u * (3 - 2 * u);
         s.parc.forEach((p) => {
           if (p.gx === undefined) { p.gx = p.x; p.gy = p.y; }
@@ -200,7 +202,7 @@
         cx.globalAlpha = e * 0.9; cx.drawImage(s.gift || s.yildiz, s.x - s.buyuk * e * 0.5, s.cy - s.buyuk * e * 0.5, s.buyuk * e, s.buyuk * e);
       } else {
         // Büyük hediye görseli: patlama zıplaması, sonra solma
-        if (!s.ses.b) { s.ses.b = 1; sesBuyuk(); }
+        if (!s.ses.b) { s.ses.b = 1; }
         const u = (t - t3) / TUT, pop = u < 0.2 ? 1 + 0.25 * Math.sin(u / 0.2 * Math.PI) : 1;
         let a = 1; if (t > t4) a = 1 - (t - t4) / SON;
         if (u < 0.12) { cx.globalAlpha = 1 - u / 0.12; cx.strokeStyle = '#fff'; cx.lineWidth = 8; cx.beginPath(); cx.arc(s.x, s.cy, s.buyuk * (0.4 + u * 4), 0, 7); cx.stroke(); }

@@ -186,7 +186,7 @@ a{color:#b99bff}
 const H={'Content-Type':'application/json','X-Tikrare':'1'};
 const $=(i)=>document.getElementById(i);
 async function api(y,g){const r=await fetch(y,{method:g?'POST':'GET',headers:H,body:g?JSON.stringify(g):undefined});return r.json();}
-const ADLAR=[['jeton','Jeton sıralaması'],['begeni','Beğeni sıralaması'],['enbuyuk','En büyük hediye'],['tts','Sesli yorum (TTS)'],['video916','Hediye videosu 9:16'],['video43','Hediye videosu 4:3']];
+const ADLAR=[['jeton','Jeton sıralaması'],['begeni','Beğeni sıralaması'],['enbuyuk','En büyük hediye'],['tts','Sesli yorum (TTS)'],['fisek','Havai fişek'],['kart','Hediye kartı (canlı)'],['video916','Hediye videosu 9:16'],['video43','Hediye videosu 4:3']];
 function kopyala(m,d){const bit=()=>{d.textContent='Kopyalandı';setTimeout(()=>d.textContent='Kopyala',1500)};
  if(navigator.clipboard)navigator.clipboard.writeText(m).then(bit,()=>{});else{const a=document.createElement('textarea');a.value=m;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();bit();}}
 let sonLink='';
