@@ -294,6 +294,15 @@ function animTara(o, derin, bulunan, yol) {
     else if (v && typeof v === 'object') animTara(v, derin + 1, bulunan, yol + '.' + k);
   }
 }
+function bulAnahtar(o, anahtar, derin) {
+  if (!o || typeof o !== 'object' || derin > 6) return null;
+  if (o[anahtar] !== undefined) return o[anahtar];
+  for (const k of Object.keys(o)) {
+    if (/user|profile|avatar|anchor|sender|badge|owner/i.test(k)) continue;
+    const r = bulAnahtar(o[k], anahtar, derin + 1); if (r) return r;
+  }
+  return null;
+}
 function animAdresi(ham) {
   const l = [];
   if (ham) {
@@ -304,6 +313,20 @@ function animAdresi(ham) {
     ['resourceUri', 'resource_uri'].forEach((k) => { if (typeof ham[k] === 'string' && /^https?:/.test(ham[k])) l.push({ yol: k, url: ham[k] }); });
   }
   const zip = l.find((x) => /\.zip(\?|$)/i.test(x.url));
+  // TikTok'un kendi hareketli hediye videoları: videoResourceList içinde (uzantısız adresler)
+  const vlist = bulAnahtar(ham, 'videoResourceList', 0);
+  if (Array.isArray(vlist) && vlist.length) {
+    const adaylar = vlist.map((it) => {
+      const u = it && it.videoUrl && (it.videoUrl.urlList || it.videoUrl.url_list);
+      const url = Array.isArray(u) ? u.find((x) => typeof x === 'string' && x) : '';
+      const sayi = (k) => Number(it && it[k]) || 0;
+      return { it, url: url ? url.replace(/^http:\/\//, 'https://') : '', puan: Math.max(sayi('height'), sayi('videoHeight'), sayi('width')) };
+    }).filter((x) => x.url);
+    if (adaylar.length) {
+      adaylar.sort((a, b) => b.puan - a.puan);
+      return { url: adaylar[0].url, tur: 'video', liste: l, zip: zip ? zip.url : '', videolar: adaylar.map((x) => sade(x.it, 2)) };
+    }
+  }
   const video = l.find((x) => /\.(mp4|webm)(\?|$)/i.test(x.url));
   if (video) return { url: video.url, tur: 'video', liste: l, zip: zip ? zip.url : '' };
   const hareketli = l.find((x) => /\.(gif)(\?|$)/i.test(x.url) || (/anim|effect|resource|dynamic/i.test(x.yol) && /\.(webp|gif)(\?|$)/i.test(x.url)));
@@ -752,7 +775,7 @@ function yayinaBaglanIc(kullanici, kopruMu) {
       const anim = animAdresi(ham);
       if (!bilinenHediyeler[gk2 + '#anim']) {
         bilinenHediyeler[gk2 + '#anim'] = { ad: '', resim: '', jeton: 0 };
-        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| zip:', anim.zip || '-', '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 90)).join(' ; '));
+        console.log('hediye animasyonu [' + (veri.giftName || '?') + ']:', anim.url || 'YOK', '| zip:', anim.zip || '-', '| videolar:', JSON.stringify(anim.videolar || []).slice(0, 1500), '| adresler:', anim.liste.slice(0, 12).map((x) => x.yol + '=' + x.url.slice(0, 160)).join(' ; '));
       }
       if (!anim.url && anim.zip) {
         const hz = animSonuc[anim.zip];
