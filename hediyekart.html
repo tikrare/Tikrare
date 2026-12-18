@@ -1,47 +1,37 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>Hediye kartı</title>
 <style>
-  :root { --u: min(calc(100vw / 640), calc(100vh / 660)); }
-  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif; }
-  #kart { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 600); height: calc(var(--u) * 620);
-    transform: translate(-50%, -50%) scale(.85); opacity: 0; transition: transform .6s cubic-bezier(.2,1.3,.4,1), opacity .45s;
-    border-radius: calc(var(--u) * 46); overflow: hidden; box-sizing: border-box;
-    border: calc(var(--u) * 4) solid rgba(178, 140, 255, .75);
-    background: radial-gradient(ellipse at 30% 75%, #3a1466 0%, #22093f 45%, #12041f 100%);
-    box-shadow: 0 0 calc(var(--u) * 30) rgba(160, 110, 255, .35); }
+  :root { --u: min(calc(100vw / 600), calc(100vh / 760)); }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+  #kart { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 560); height: calc(var(--u) * 700); transform: translate(-50%, -50%) scale(.6); opacity: 0;
+    transition: transform .6s cubic-bezier(.2,1.3,.4,1), opacity .4s; border-radius: calc(var(--u) * 36); overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #29395c 0%, #101626 70%); box-shadow: 0 0 calc(var(--u) * 40) rgba(255,200,80,.35), inset 0 0 0 calc(var(--u) * 4) rgba(255,214,102,.7); }
   #kart.goster { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  #yildizlar { position: absolute; inset: 0; pointer-events: none; }
-  .yildiz { position: absolute; border-radius: 50%; background: #ffe9a8; box-shadow: 0 0 calc(var(--u) * 8) #ffd36b; animation: parla 2.4s ease-in-out infinite; }
-  @keyframes parla { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
-  #baslik { position: absolute; left: calc(var(--u) * 44); top: calc(var(--u) * 56); color: #dcc8ff; font-weight: 900;
-    font-size: calc(var(--u) * 50); line-height: 1.05; letter-spacing: calc(var(--u) * 2); text-shadow: 0 0 calc(var(--u) * 14) rgba(170, 120, 255, .6); white-space: pre-line; }
-  #sahne { position: absolute; left: calc(var(--u) * 10); top: calc(var(--u) * 150); width: calc(var(--u) * 345); height: calc(var(--u) * 400);
-    display: flex; align-items: center; justify-content: center; }
-  #medya { position: relative; width: 100%; height: 100%; object-fit: contain; flex: none; filter: drop-shadow(0 0 calc(var(--u) * 16) rgba(255, 200, 90, .45)); }
+  #sahne { position: absolute; inset: 0 0 calc(var(--u) * 150) 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #sahne::before { content: ''; position: absolute; width: 140%; height: 140%; left: -20%; top: -20%;
+    background: repeating-conic-gradient(from 0deg, rgba(255,226,140,.16) 0 8deg, transparent 8deg 20deg); animation: don 22s linear infinite; mask-image: radial-gradient(circle, #000 20%, transparent 68%); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); }
+  @keyframes don { to { transform: rotate(360deg); } }
+  #medya { position: relative; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 calc(var(--u) * 18) rgba(255,210,90,.55)); }
   #medya.dur { animation: sal 2.6s ease-in-out infinite; }
-  @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -12)) scale(1.05); } }
-  #baslik { z-index: 2; }
-  #sag { position: absolute; z-index: 2; right: calc(var(--u) * 30); top: calc(var(--u) * 40); width: calc(var(--u) * 260); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 18); }
-  #av { width: calc(var(--u) * 240); height: calc(var(--u) * 240); border-radius: 50%; overflow: hidden; box-sizing: border-box;
-    border: calc(var(--u) * 7) solid #b28cff; box-shadow: 0 0 calc(var(--u) * 22) rgba(178, 140, 255, .7); background: #2a1048;
-    display: flex; align-items: center; justify-content: center; color: #dcc8ff; font-weight: 900; font-size: calc(var(--u) * 100); }
+  @keyframes sal { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(calc(var(--u) * -14)) scale(1.06); } }
+  #alt { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 170); background: linear-gradient(to top, rgba(6,9,18,.96) 55%, rgba(6,9,18,0));
+    display: flex; align-items: center; gap: calc(var(--u) * 22); padding: calc(var(--u) * 34) calc(var(--u) * 34) calc(var(--u) * 26); box-sizing: border-box; }
+  #av { flex: none; width: calc(var(--u) * 112); height: calc(var(--u) * 112); border-radius: 50%; overflow: hidden; box-sizing: border-box; border: calc(var(--u) * 6) solid #ffd666;
+    box-shadow: 0 0 calc(var(--u) * 16) rgba(255,214,102,.8); background: #222; display: flex; align-items: center; justify-content: center; color: #ffd666; font-weight: 800; font-size: calc(var(--u) * 50); }
   #av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #bil { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 16); max-width: 100%; }
-  #ad { color: #fff; font-weight: 900; font-size: calc(var(--u) * 46); line-height: 1.1; max-width: calc(var(--u) * 300); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px #000; }
-  #sayi { display: inline-flex; align-items: center; gap: calc(var(--u) * 12); background: rgba(20, 6, 36, .85); border: calc(var(--u) * 3) solid rgba(178, 140, 255, .7);
-    border-radius: 999px; padding: calc(var(--u) * 6) calc(var(--u) * 26) calc(var(--u) * 6) calc(var(--u) * 8); color: #ffd84d; font-weight: 900; font-size: calc(var(--u) * 44); }
-  #sayi svg { width: calc(var(--u) * 50); height: calc(var(--u) * 50); }
+  #ad { color: #fff; font-weight: 800; font-size: calc(var(--u) * 46); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 6px #000; }
+  #bil { min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 10); }
+  #sayi { align-self: flex-start; display: inline-flex; align-items: center; gap: calc(var(--u) * 10); background: rgba(255,255,255,.12); border: calc(var(--u) * 2) solid rgba(255,214,102,.6);
+    border-radius: 999px; padding: calc(var(--u) * 4) calc(var(--u) * 18) calc(var(--u) * 4) calc(var(--u) * 8); color: #ffe9a8; font-weight: 800; font-size: calc(var(--u) * 36); }
+  #sayi svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
   body.sayigizli #sayi { display: none; }
 </style></head><body>
 <div id="kart">
-  <div id="yildizlar"></div>
-  <div id="baslik">YAYININ
-BOSSU</div>
   <div id="sahne"></div>
-  <div id="sag">
+  <div id="alt">
     <div id="av"></div>
     <div id="bil"><div id="ad"></div>
-      <div id="sayi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffc933" stroke="#b87900" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="#f2a900"/><path d="M13.2 6.5v6.6a2.3 2.3 0 1 1-2.3-2.3" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round"/><path d="M13.2 6.5c.3 1.5 1.4 2.4 2.9 2.5" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round"/></svg><span id="say">0</span></div></div>
+      <div id="sayi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#ffc933" stroke="#b87900" stroke-width="2"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#e29a00" stroke-width="2"/></svg><span id="say">0</span></div></div>
   </div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
@@ -50,244 +40,18 @@ BOSSU</div>
   const Q = new URLSearchParams(location.search), DEMO = Q.get('demo') === '1';
   const token = location.pathname.split('/').pop();
   if (Q.get('sayi') === '0') document.body.classList.add('sayigizli');
-  if (Q.get('baslik')) document.getElementById('baslik').textContent = Q.get('baslik').replace(/\|/g, '\n');
-  (function () {   // parlayan yıldızlar
-    const y = document.getElementById('yildizlar');
-    for (let i = 0; i < 26; i++) {
-      const d = document.createElement('div'); d.className = 'yildiz';
-      const r = 2 + Math.random() * 4;
-      d.style.cssText = 'left:' + (Math.random() * 62) + '%;top:' + (32 + Math.random() * 64) + '%;width:calc(var(--u)*' + r + ');height:calc(var(--u)*' + r + ');animation-delay:' + (Math.random() * 2.4).toFixed(2) + 's;animation-duration:' + (1.6 + Math.random() * 2).toFixed(2) + 's';
-      y.appendChild(d);
-    }
-  })();
   const kart = document.getElementById('kart'), sahne = document.getElementById('sahne'), av = document.getElementById('av');
   function img(url, onerr) { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.onerror = onerr || (() => {}); i.src = url; return i; }
-  // ---- Video: önce tamamen belleğe indirilir, sonra oynatılır (akıtırken donmasın diye) ----
-  let sonImza = '', bekci = null, ilerleme = 0, aktif = null;
-  const bellek = new Map();
-  function indir(adres) {
-    if (bellek.has(adres)) return bellek.get(adres);
-    const p = fetch(adres).then((r) => { if (!r.ok) throw new Error('indirilemedi'); return r.blob(); })
-      .then((b) => URL.createObjectURL(b));
-    p.catch(() => bellek.delete(adres));
-    bellek.set(adres, p);
-    return p;
-  }
-  let cizim = 0;
-  function videoDurdur() {
-    clearInterval(bekci); bekci = null; cancelAnimationFrame(cizim); cizim = 0;
-    if (aktif) { try { aktif.pause(); aktif.removeAttribute('src'); aktif.load(); } catch (e) {} aktif.remove(); aktif = null; }
-    sahne.querySelectorAll('#medya').forEach((x) => x.remove());
-  }
-
-  // TikTok efekt videoları iki parçalıdır: bir yarısı renkli görüntü, öbür yarısı şeffaflık maskesi (gri tonlu).
-  // Video dikey de olabilir (örn. konfeti: iki dikey parça yan yana), bu yüzden en/boy oranına değil içeriğe bakılır.
-  // Döndürür: { renk, maske } ya da henüz karar verilemediyse null.
-  function duzenBul(m, zorla) {
-    const w = m.videoWidth, h = m.videoHeight;
-    const A_yan = [0, 0, 0.5, 1], B_yan = [0.5, 0, 0.5, 1], A_ust = [0, 0, 1, 0.5], B_ust = [0, 0.5, 1, 0.5];
-    const tahmin = () => (w > h ? { renk: A_yan, maske: B_yan } : (h >= w * 1.5 ? { renk: A_ust, maske: B_ust } : { renk: [0, 0, 1, 1], maske: null }));
-    let d;
-    try {
-      const c = duzenBul.c || (duzenBul.c = document.createElement('canvas')); c.width = 64; c.height = 64;
-      const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 64, 64); g.drawImage(m, 0, 0, 64, 64);
-      d = g.getImageData(0, 0, 64, 64).data;
-    } catch (e) { return zorla ? tahmin() : null; }   // pikseller okunamıyor (izinsiz adres)
-    // dört yarı için: doygunluk (renk) ve parlaklık toplamı
-    const t = { sol: [0, 0], sag: [0, 0], ust: [0, 0], alt: [0, 0] };
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-      const i = (y * 64 + x) * 4, r = d[i], gg = d[i + 1], bb = d[i + 2];
-      const doy = Math.max(r, gg, bb) - Math.min(r, gg, bb), par = r + gg + bb;
-      const a = x < 32 ? t.sol : t.sag; a[0] += doy; a[1] += par;
-      const b2 = y < 32 ? t.ust : t.alt; b2[0] += doy; b2[1] += par;
-    }
-    const karar = (p, q, P, Q) => {
-      // p ve q aynı içeriğin iki kopyası: ikisi de parlak olmalı, biri renkli (doygun), öbürü gri
-      if (p[1] < 2000 || q[1] < 2000) return null;
-      if (p[0] > q[0] * 2.2 && p[0] > 300) return { renk: P, maske: Q };
-      if (q[0] > p[0] * 2.2 && q[0] > 300) return { renk: Q, maske: P };
-      return null;
-    };
-    const yan = karar(t.sol, t.sag, A_yan, B_yan), ust = karar(t.ust, t.alt, A_ust, B_ust);
-    if (yan && ust) return w >= h ? yan : ust;
-    return yan || ust || (zorla ? tahmin() : null);
-  }
-
-  // Efektin boş kısımlarını kırpmak için videoyu baştan sona tarar: parça düzenini ve
-  // hediyenin kapladığı alanı (tüm kareler boyunca) bulur. Böylece küçük efektler kartı doldurur.
-  function tara(kaynak) {
-    return new Promise((bitti) => {
-      const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = kaynak;
-      const c = document.createElement('canvas'); c.width = 96; c.height = 96;
-      const g = c.getContext('2d', { willReadFrequently: true });
-      let duzen = null, adim = 0, noktalar = [];
-      const sx = new Float64Array(96), sy = new Float64Array(96);
-      // Hediyenin asıl gövdesi: görünür piksellerin %85'inin toplandığı alan (etrafa saçılan küçük parçalar hariç)
-      const aralik = (dz) => {
-        let top = 0; for (let i = 0; i < 96; i++) top += dz[i];
-        if (top <= 0) return null;
-        let b = 0, e = 95, t = 0;
-        for (let i = 0; i < 96; i++) { t += dz[i]; if (t >= top * 0.075) { b = i; break; } }
-        t = 0; for (let i = 95; i >= 0; i--) { t += dz[i]; if (t >= top * 0.075) { e = i; break; } }
-        return [b / 96, (e + 1) / 96];
-      };
-      const son = () => { v.removeAttribute('src'); v.load();
-        const ax = aralik(sx), ay = aralik(sy);
-        bitti({ duzen, kutu: ax && ay ? [ax[0], ay[0], ax[1] - ax[0], ay[1] - ay[0]] : null }); };
-      const zaman = setTimeout(son, 5000);
-      const olc = () => {
-        try {
-          if (!duzen) duzen = duzenBul(v, false);
-          if (duzen && duzen.maske) {
-            const r = duzen.maske;   // maske parçasında beyaz (görünür) pikselleri ara
-            g.clearRect(0, 0, 96, 96);
-            g.drawImage(v, r[0] * v.videoWidth, r[1] * v.videoHeight, r[2] * v.videoWidth, r[3] * v.videoHeight, 0, 0, 96, 96);
-            const d = g.getImageData(0, 0, 96, 96).data;
-            for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
-              const a = d[(y * 96 + x) * 4]; if (a > 40) { sx[x] += a; sy[y] += a; }
-            }
-          }
-        } catch (e) { clearTimeout(zaman); son(); return; }
-        adim++;
-        if (adim >= noktalar.length) { clearTimeout(zaman); son(); return; }
-        v.currentTime = noktalar[adim];
-      };
-      v.addEventListener('loadedmetadata', () => {
-        const sure = isFinite(v.duration) && v.duration > 0 ? v.duration : 3;
-        for (let i = 0; i < 16; i++) noktalar.push(Math.min(sure - 0.05, (i + 0.5) * sure / 16));
-        v.currentTime = noktalar[0];
-      });
-      v.addEventListener('seeked', olc);
-      v.addEventListener('error', () => { clearTimeout(zaman); son(); });
-    });
-  }
-
-  function tuvalKur(m, duzen, kip) {
-    const tv = document.createElement('canvas'); tv.id = 'medya'; tv.style.filter = 'none';
-    sahne.appendChild(tv);
-    const gl = kip === '2d' ? null : tv.getContext('webgl', { premultipliedAlpha: false, alpha: true });
-    if (duzen.kutu && duzen.maske) {   // boşlukları kırp (biraz pay bırakarak)
-      let [kx, ky, kw, kh] = duzen.kutu; const pay = 0.06;
-      kx = Math.max(0, kx - pay); ky = Math.max(0, ky - pay); kw = Math.min(1 - kx, kw + pay * 2); kh = Math.min(1 - ky, kh + pay * 2);
-      const kes = (r) => [r[0] + kx * r[2], r[1] + ky * r[3], kw * r[2], kh * r[3]];
-      duzen = { renk: kes(duzen.renk), maske: kes(duzen.maske) };
-    }
-    const oran = (m.videoWidth * duzen.renk[2]) / (m.videoHeight * duzen.renk[3]);
-    function boyutla() {
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      const W = sahne.clientWidth, H = sahne.clientHeight;
-      let w = W, h = W / oran; if (h > H) { h = H; w = H * oran; }
-      tv.style.width = w + 'px'; tv.style.height = h + 'px';
-      tv.width = Math.max(2, Math.round(w * dpr)); tv.height = Math.max(2, Math.round(h * dpr));
-    }
-    boyutla(); window.addEventListener('resize', boyutla);
-    if (!gl) {
-      // Maske kullanılamıyorsa siyah arka planı "ekran" karışımıyla gizle
-      tv.style.mixBlendMode = 'screen'; tv.style.filter = 'none';
-      const g = tv.getContext('2d');
-      return () => { g.clearRect(0, 0, tv.width, tv.height); const r = duzen.renk;
-        g.drawImage(m, r[0] * m.videoWidth, r[1] * m.videoHeight, r[2] * m.videoWidth, r[3] * m.videoHeight, 0, 0, tv.width, tv.height); };
-    }
-    const vs = 'attribute vec2 p; varying vec2 u; void main(){ u = vec2((p.x+1.0)/2.0, (1.0-p.y)/2.0); gl_Position = vec4(p,0.0,1.0); }';
-    const fs = 'precision mediump float; varying vec2 u; uniform sampler2D t; uniform vec4 cr; uniform vec4 ar; uniform float mk;' +
-      'void main(){ vec3 c = texture2D(t, cr.xy + u*cr.zw).rgb; float a = mk > 0.5 ? smoothstep(0.06, 0.9, texture2D(t, ar.xy + u*ar.zw).r) : 1.0; gl_FragColor = vec4(c, a); }';
-    const sh = (tip, kod) => { const x = gl.createShader(tip); gl.shaderSource(x, kod); gl.compileShader(x); return x; };
-    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(pr); gl.useProgram(pr);
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.uniform4fv(gl.getUniformLocation(pr, 'cr'), duzen.renk);
-    gl.uniform4fv(gl.getUniformLocation(pr, 'ar'), duzen.maske || [0, 0, 1, 1]);
-    gl.uniform1f(gl.getUniformLocation(pr, 'mk'), duzen.maske ? 1 : 0);
-    if (!duzen.maske) tv.style.mixBlendMode = 'screen';   // maske yoksa siyah zemini gizle
-    return () => {
-      gl.viewport(0, 0, tv.width, tv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); } catch (e) { m.dispatchEvent(new Event('error')); return; }
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    };
-  }
-
-  // Efekt videosu: TikTok yan yana iki parça gönderir (renkli görüntü + şeffaflık maskesi).
-  // 1. yol: iki parça birleştirilir -> tek hediye, arka planı tamamen şeffaf (kartın üstünde süzülür).
-  //    Sunucunun açtığı paket (/uploads/anim/...) ve izin veren TikTok adresleri bu yolla oynar.
-  // 2. yol: izin vermeyen TikTok adresi -> yalnızca renkli parça gösterilir, siyah zemin karışımla gizlenir.
-  // Video hiç açılmazsa hediyenin resmi gösterilir.
-  function videoOynat(adres, yedek) {
-    const uzak = /^https?:\/\//.test(adres);
-    const yollar = uzak ? ['gl-izinli', 'kirp'] : ['gl'];
-    let sira = 0;
-    const dene = () => {
-      if (sira >= yollar.length) { videoDurdur(); yedek(); return; }
-      const yol = yollar[sira++];
-      videoDurdur();
-      const m = document.createElement('video');
-      m.muted = true; m.loop = true; m.playsInline = true; m.autoplay = true; m.preload = 'auto';
-      if (yol === 'gl-izinli') m.crossOrigin = 'anonymous';
-      m.style.cssText = 'position:absolute;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;top:0';
-      aktif = m; sahne.appendChild(m);
-      let hata = 0, oynadi = false, ciz = null, on = null;
-      const sonraki = () => { if (aktif !== m) return; dene(); };
-      m.addEventListener('error', sonraki);
-      m.addEventListener('timeupdate', () => { ilerleme = Date.now(); });
-      m.addEventListener('playing', () => {
-        oynadi = true; ilerleme = Date.now();
-        if (ciz) return;
-        // Parçaların yerini görüntüden çıkar: içerik belirene kadar birkaç kare bekle (en fazla 2,5 sn)
-        const bas = Date.now();
-        const bul = () => {
-          if (aktif !== m || ciz) return;
-          const dz = (on && on.duzen) ? Object.assign({ kutu: on.kutu }, on.duzen) : duzenBul(m, yol === 'kirp' || Date.now() - bas > 2500);
-          if (!dz) { cizim = requestAnimationFrame(bul); return; }
-          ciz = tuvalKur(m, dz, yol === 'kirp' ? '2d' : 'gl');
-          // Yalnızca videoda yeni kare geldiğinde çiz (gereksiz yük ve donma olmasın)
-          if (typeof m.requestVideoFrameCallback === 'function') {
-            const kare = () => { if (aktif !== m) return; ciz(); m.requestVideoFrameCallback(kare); };
-            ciz(); m.requestVideoFrameCallback(kare);
-          } else {
-            let son = -1;
-            const dongu = () => { if (aktif !== m) return; if (m.currentTime !== son) { son = m.currentTime; ciz(); } cizim = requestAnimationFrame(dongu); };
-            dongu();
-          }
-        };
-        bul();
-      });
-      const kaynak = yol === 'gl' ? Promise.race([indir(adres), new Promise((_, r) => setTimeout(r, 20000))]).catch(() => adres) : Promise.resolve(adres);
-      kaynak.then((k) => (yol === 'gl' ? tara(k).then((r) => { on = r; return k; }) : k)).then((k) => {
-        if (aktif !== m) return;
-        m.src = k;
-        const p = m.play(); if (p && p.catch) p.catch(() => {});
-        ilerleme = Date.now();
-        bekci = setInterval(() => {
-          if (aktif !== m) return;
-          const bekleme = Date.now() - ilerleme;
-          if (!oynadi && bekleme > 10000) { sonraki(); return; }
-          if (oynadi && bekleme > 3000) {
-            hata++;
-            if (hata > 3) { sonraki(); return; }
-            try { m.currentTime = 0; m.play().catch(() => {}); } catch (e) {}
-            ilerleme = Date.now();
-          }
-        }, 1000);
-      });
-    };
-    dene();
-  }
   function goster(v) {
-    if (!v) { videoDurdur(); sonImza = ''; kart.classList.remove('goster'); return; }
-    // Aynı kart tekrar gelirse (yeniden bağlanma vb.) oynayan videoyu baştan kurma
-    const imza = [v.ad, v.hediye, v.deger, v.anim || v.hediyeResim].join('|');
-    if (imza === sonImza && sahne.querySelector('#medya')) { kart.classList.add('goster'); return; }
-    sonImza = imza;
+    if (!v) { kart.classList.remove('goster'); return; }
     // hediye görseli: canlı animasyon varsa o, yoksa durağan resim (süzülerek)
-    videoDurdur();
+    sahne.querySelectorAll('#medya').forEach((x) => x.remove());
     let m;
     const durgun = () => { if (!v.hediyeResim) return; const d = img(v.hediyeResim); d.id = 'medya'; d.className = 'dur'; sahne.appendChild(d); };
-    if (v.anim && v.animTur === 'video') {
-      videoOynat(v.anim, durgun);
+    if (v.video || (v.anim && v.animTur === 'video')) {
+      m = document.createElement('video'); m.id = 'medya'; m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true;
+      m.onerror = () => { m.remove(); durgun(); };
+      m.src = v.video || v.anim; sahne.appendChild(m); m.play().catch(() => {});
     } else if (v.anim) {
       m = img(v.anim, () => { m.remove(); durgun(); }); m.id = 'medya'; sahne.appendChild(m);
     } else durgun();

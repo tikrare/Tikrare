@@ -107,7 +107,7 @@ function baglantiBaslat() {
 }
 function oturumKapat() {
   baglantiDurdur();
-  ayar = { kullanici: ayar.kullanici || '' };
+  ayar = { kullanici: ayar.kullanici || '', exeSurum: ayar.exeSurum };
   ayarKaydet();
   durum.bilgi = null; durum.mesaj = '';
 }
@@ -245,7 +245,7 @@ const sunucu = http.createServer(async (req, res) => {
       try { r = await siteyeSor('/api/kopru-giris', { username: String(g.u).trim(), password: String(g.p), tiktok }); }
       catch (e) { return yanit(res, 200, { hata: 'Siteye ulaşılamadı. İnternetini kontrol et.' }); }
       if (r.durum !== 200) return yanit(res, 200, { hata: r.veri.hata || 'Giriş başarısız.' });
-      ayar = { kullanici: tiktok, token: r.veri.token };
+      ayar = { kullanici: tiktok, token: r.veri.token, exeSurum: ayar.exeSurum };
       ayarKaydet();
       durum.bilgi = { kullanici: r.veri.kullanici, abonelik: r.veri.abonelik, linkler: r.veri.linkler };
       durum.sayac = { gift: 0, like: 0, chat: 0, member: 0 };
@@ -268,9 +268,48 @@ sunucu.on('error', (e) => {
     setTimeout(() => process.exit(0), 5000);
   } else hataGoster(e);
 });
-sunucu.listen(PORT, '127.0.0.1', () => {
-  console.log('Tikrare köprü hazır: http://127.0.0.1:' + PORT);
-  console.log('Pencere tarayıcıda açılıyor. Bu siyah pencereyi KAPATMA (kapatırsan köprü durur).');
-  tarayiciAc();
-  if (ayar.token && ayar.kullanici) { bilgiYenile(); baglantiBaslat(); }
-});
+
+// ---------- Otomatik güncelleme (sadece program açılırken, yayın başlamadan önce) ----------
+const GH_SURUM = 'https://api.github.com/repos/tikrare/Tikrare/releases/tags/indir';
+function zamanAsimli(ms) { return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; }
+async function guncelle() {
+  if (!process.pkg) return;                       // yalnızca exe iken
+  const exe = process.execPath;
+  const eski = exe + '.eski';
+  try { if (fs.existsSync(eski)) fs.unlinkSync(eski); } catch (e) {}
+  try {
+    console.log('Güncelleme kontrol ediliyor...');
+    const r = await fetch(GH_SURUM, { headers: { 'User-Agent': 'tikrare', Accept: 'application/vnd.github+json' }, signal: zamanAsimli(8000) });
+    if (!r.ok) { console.log('Güncelleme bilgisi alınamadı (' + r.status + '), devam ediliyor.'); return; }
+    const j = await r.json();
+    const dosya = (j.assets || []).find((x) => /\.exe$/i.test(x.name));
+    if (!dosya) return;
+    const sonId = String(dosya.id) + '|' + dosya.updated_at;
+    if (!ayar.exeSurum) { ayar.exeSurum = sonId; ayarKaydet(); console.log('Sürüm kaydedildi.'); return; }  // ilk açılış: bu exe en son sürüm sayılır
+    if (ayar.exeSurum === sonId) { console.log('Program güncel.'); return; }
+    console.log('Yeni sürüm bulundu, indiriliyor (birkaç saniye)...');
+    const d = await fetch(dosya.browser_download_url, { headers: { 'User-Agent': 'tikrare' }, signal: zamanAsimli(120000) });
+    if (!d.ok) { console.log('İndirilemedi (' + d.status + '), eski sürümle devam.'); return; }
+    const veri = Buffer.from(await d.arrayBuffer());
+    if (veri.length < 5 * 1024 * 1024 || veri[0] !== 0x4d || veri[1] !== 0x5a) { console.log('İndirilen dosya geçersiz, eski sürümle devam.'); return; }
+    const yeni = exe + '.yeni';
+    fs.writeFileSync(yeni, veri);
+    fs.renameSync(exe, eski);                      // çalışan exe yeniden adlandırılabilir
+    try { fs.renameSync(yeni, exe); } catch (e) { try { fs.renameSync(eski, exe); } catch (x) {} throw e; }
+    ayar.exeSurum = sonId; ayarKaydet();
+    console.log('Güncellendi. Program yeniden açılıyor...');
+    exec('cmd /c ping -n 3 127.0.0.1 >nul & start "" "' + exe + '"', { windowsHide: true });
+    setTimeout(() => process.exit(0), 300);
+    await new Promise(() => {});                   // çıkış bekleniyor, devam etme
+  } catch (e) { console.log('Güncelleme atlandı: ' + (e && e.message ? e.message : e)); }
+}
+
+function baslat() {
+  sunucu.listen(PORT, '127.0.0.1', () => {
+    console.log('Tikrare köprü hazır: http://127.0.0.1:' + PORT);
+    console.log('Pencere tarayıcıda açılıyor. Bu siyah pencereyi KAPATMA (kapatırsan köprü durur).');
+    tarayiciAc();
+    if (ayar.token && ayar.kullanici) { bilgiYenile(); baglantiBaslat(); }
+  });
+}
+guncelle().then(baslat, baslat);
