@@ -1181,7 +1181,7 @@ app.post('/api/tts-dene', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe', 'turk'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe', 'turk', 'turan'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
     'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt, begeni_logo AS logo FROM users WHERE token = ?'
@@ -1214,7 +1214,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-18-guncelle';
+const SURUM = '2026-12-29-turan';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -1311,6 +1311,22 @@ app.get('/v/916/:token', sayfa('video916.html'));
 app.get('/v/43/:token', sayfa('video43.html'));
 app.get('/v/fisek/:token', sayfa('fisek.html'));
 app.get('/v/kart/:token', sayfa('hediyekart.html'));
+// Hediye animasyon videosunu sunucu üzerinden aktarır (CDN adresi doğrudan açılmazsa yedek yol)
+app.get('/api/anim-aktar', async (req, res) => {
+  try {
+    const u = String(req.query.u || '');
+    let h; try { h = new URL(u); } catch (e) { return res.status(400).end(); }
+    if (h.protocol !== 'https:' || !/(tiktok|tiktokcdn|ibyteimg|ibytedtos|byteimg|bytecdn|pstatp|muscdn|byted|bytednsdoc|tiktokv)\./i.test(h.hostname + '.')) return res.status(403).end();
+    const bas = { 'User-Agent': 'Mozilla/5.0' };
+    if (req.headers.range) bas.Range = req.headers.range;
+    const r = await fetch(u, { headers: bas });
+    res.status(r.status);
+    ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach((x) => { const v = r.headers.get(x); if (v) res.set(x, v); });
+    res.set('Cache-Control', 'public, max-age=3600');
+    if (!r.body) return res.end();
+    require('stream').Readable.fromWeb(r.body).on('error', () => res.end()).pipe(res);
+  } catch (e) { res.status(502).end(); }
+});
 app.get('/siralama/jeton/:token', sayfa('jeton.html'));
 app.get('/siralama/begeni/:token', sayfa('begeni.html'));
 app.get('/siralama/enbuyuk/:token', sayfa('enbuyuk.html'));

@@ -49,9 +49,16 @@
     let m;
     const durgun = () => { if (!v.hediyeResim) return; const d = img(v.hediyeResim); d.id = 'medya'; d.className = 'dur'; sahne.appendChild(d); };
     if (v.video || (v.anim && v.animTur === 'video')) {
+      const adres = v.video || v.anim;
       m = document.createElement('video'); m.id = 'medya'; m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true;
-      m.onerror = () => { m.remove(); durgun(); };
-      m.src = v.video || v.anim; sahne.appendChild(m); m.play().catch(() => {});
+      m.referrerPolicy = 'no-referrer';
+      let deneme = 0;
+      m.onerror = () => {
+        deneme++;
+        if (deneme === 1 && !v.video) { m.src = '/api/anim-aktar?u=' + encodeURIComponent(adres); m.play().catch(() => {}); }   // yedek: sunucu üzerinden
+        else { m.remove(); durgun(); }
+      };
+      m.src = adres; sahne.appendChild(m); m.play().catch(() => {});
     } else if (v.anim) {
       m = img(v.anim, () => { m.remove(); durgun(); }); m.id = 'medya'; sahne.appendChild(m);
     } else durgun();
