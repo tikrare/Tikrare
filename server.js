@@ -1181,7 +1181,7 @@ app.post('/api/tts-dene', girisGerekli, (req, res) => {
 });
 
 // ---------- Beğeni sırası tasarımı ----------
-const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe', 'turk', 'turan'];
+const BEGENI_STILLER = ['klasik', 'kizil', 'buz', 're7', 'glad', 'pembe', 'turk', 'turan', 'mvp', 'turan-mvp', 'turk-mvp', 'glad-mvp', 'pembe-mvp', 'klasik-mvp'];
 app.get('/api/begeni-gorunum/:token', (req, res) => {
   const k = db.prepare(
     'SELECT begeni_stil AS stil, begeni_renk AS renk, begeni_sekil AS sekil, begeni_efekt AS efekt, begeni_logo AS logo FROM users WHERE token = ?'
@@ -1214,7 +1214,7 @@ function adminGerekli(req, res, next) {
   next();
 }
 
-const SURUM = '2026-12-29-turan';
+const SURUM = '2026-12-30-mvp';
 // Admin: sunucu bilgisi (hangi sürüm çalışıyor, veri nerede, kaç kullanıcı var)
 app.get('/api/admin/bilgi', adminGerekli, (req, res) => {
   const sayi = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
